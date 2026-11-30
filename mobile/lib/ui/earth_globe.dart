@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'earth_geo.dart';
+import 'map_pin.dart';
 import 'motion.dart';
 import 'theme.dart';
 
@@ -807,8 +808,8 @@ class _ChibiEarthPainter extends CustomPainter {
     }
     visible.sort((a, b) => a.z.compareTo(b.z));
 
-    final labelItems =
-        <(Offset anchor, Color color, String label, double alpha)>[];
+    final pinObstacles = <Rect>[];
+    final labelCandidates = <(int index, PinLabelRequest req)>[];
 
     for (final v in visible) {
       final pos = Offset(center.dx + v.x * radius, center.dy - v.y * radius);
@@ -849,7 +850,7 @@ class _ChibiEarthPainter extends CustomPainter {
       final depthScale = (.76 + .24 * v.z).clamp(.76, 1.0);
       final pinSize = (radius * .19).clamp(22.0, 33.0) * depthScale;
       final pinAnchor = Offset(pos.dx, pos.dy - lift + bob);
-      _drawChibiPin(
+      paintChibiPin(
         canvas: canvas,
         anchor: pinAnchor,
         size: pinSize,
@@ -860,263 +861,54 @@ class _ChibiEarthPainter extends CustomPainter {
         alpha: alpha,
       );
 
+      final pinRect = chibiPinBounds(
+        tipAnchor: pinAnchor,
+        size: pinSize,
+        sx: sx,
+        sy: sy,
+      );
+      pinObstacles.add(pinRect);
+
       if (v.z > 0.20 && alpha > 0.15) {
-        labelItems.add((pinAnchor, v.category.color, v.spot.city, alpha));
+        labelCandidates.add((
+          v.index,
+          PinLabelRequest(
+            tipAnchor: pinAnchor,
+            pinRect: pinRect,
+            color: v.category.color,
+            label: v.spot.city,
+            alpha: alpha,
+          ),
+        ));
       }
     }
 
     // 9. Busur lintasan orbit bagian depan
     _drawOrbitArc(canvas, orbitPhase, front: true);
 
-    // 10. Label nama lokasi pada pin (sinkron di Canvas, hindari tabrakan teks)
-    _drawPinLabels(canvas, size, labelItems);
-  }
-
-  void _drawPinLabels(
-    Canvas canvas,
-    Size size,
-    List<(Offset anchor, Color color, String label, double alpha)> items,
-  ) {
-    if (items.isEmpty) return;
-    final fontSize = (radius * .066).clamp(9.5, 11.5);
-    final placed = <Rect>[];
-    // Prioritaskan pin yang paling depan (urutan belakang -> depan ada di list, jadi balik)
-    for (final item in items.reversed) {
-      final (anchor, color, label, alpha) = item;
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: TextStyle(
-            fontFamily: fontBody,
-            fontWeight: FontWeight.w800,
-            fontSize: fontSize,
-            color: ink.withValues(alpha: alpha),
-            height: 1.1,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      )..layout();
-
-      const dotSize = 6.0;
-      const padH = 7.0;
-      const padV = 3.5;
-      const gap = 5.0;
-      final pillW = padH + dotSize + gap + tp.width + padH;
-      final pillH = math.max(tp.height, dotSize) + padV * 2;
-      final left = (anchor.dx - pillW * .5)
-          .clamp(4.0, math.max(4.0, size.width - pillW - 4.0))
-          .toDouble();
-      final top = (anchor.dy + 3.0)
-          .clamp(4.0, math.max(4.0, size.height - pillH - 4.0))
-          .toDouble();
-      final rect = Rect.fromLTWH(left, top, pillW, pillH);
-
-      if (placed.any((r) => r.overlaps(rect.inflate(3.0)))) continue;
-      placed.add(rect);
-
-      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(99));
-      canvas.drawRRect(
-        rrect.shift(const Offset(0, 2)),
-        Paint()..color = const Color(0xFF040A1C).withValues(alpha: .28 * alpha),
+    // 10. Label nama lokasi pada pin (sinkron di Canvas, bebas tumpang tindih
+    // dengan pin sendiri, pin tetangga, maupun label lain).
+    if (labelCandidates.isNotEmpty) {
+      final tapped = motion.tappedPinIndex;
+      final prioritized = <PinLabelRequest>[
+        for (final entry in labelCandidates.reversed)
+          if (entry.$1 == tapped) entry.$2,
+        for (final entry in labelCandidates.reversed)
+          if (entry.$1 != tapped) entry.$2,
+      ];
+      final safe = Rect.fromLTWH(
+        4.0,
+        4.0,
+        math.max(8.0, size.width - 8.0),
+        math.max(8.0, size.height - 8.0),
       );
-      canvas.drawRRect(
-        rrect,
-        Paint()..color = Colors.white.withValues(alpha: .92 * alpha),
+      final placed = solvePinLabels(
+        safeBounds: safe,
+        requests: prioritized,
+        pinObstacles: pinObstacles,
+        fontSize: (radius * .066).clamp(9.5, 11.5),
       );
-      canvas.drawRRect(
-        rrect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0
-          ..color = Colors.white.withValues(alpha: .96 * alpha),
-      );
-      canvas.drawCircle(
-        Offset(left + padH + dotSize * .5, top + pillH * .5),
-        dotSize * .5,
-        Paint()..color = color.withValues(alpha: alpha),
-      );
-      tp.paint(
-        canvas,
-        Offset(left + padH + dotSize + gap, top + (pillH - tp.height) * .5),
-      );
-    }
-  }
-
-  void _drawChibiPin({
-    required Canvas canvas,
-    required Offset anchor,
-    required double size,
-    required Color color,
-    required String categoryKey,
-    required double sx,
-    required double sy,
-    required double alpha,
-  }) {
-    final h = size * 1.16;
-    final r = size * .46;
-    final cy = -h + size * .48;
-
-    canvas.save();
-    canvas.translate(anchor.dx, anchor.dy);
-    canvas.scale(sx, sy);
-
-    // Bayangan lembut di permukaan bumi
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(0, -1.0), width: size * .42, height: 4.0),
-      Paint()..color = const Color(0xFF06102E).withValues(alpha: .32 * alpha),
-    );
-
-    final pin = Path()
-      ..moveTo(0, -1.5)
-      ..quadraticBezierTo(-r * .92, cy + r * .52, -r, cy)
-      ..arcToPoint(
-        Offset(r, cy),
-        radius: Radius.circular(r),
-        largeArc: true,
-      )
-      ..quadraticBezierTo(r * .92, cy + r * .52, 0, -1.5)
-      ..close();
-
-    final light = Color.lerp(color, Colors.white, .28)!.withValues(alpha: alpha);
-    final mid = color.withValues(alpha: alpha);
-    final dark = Color.lerp(color, const Color(0xFF0E183B), .24)!.withValues(alpha: alpha);
-    canvas.drawPath(
-      pin,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [light, mid, dark],
-          stops: const [0, .55, 1],
-        ).createShader(Rect.fromLTWH(-r, -h, r * 2, h)),
-    );
-
-    canvas.drawPath(
-      pin,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = (size * .068).clamp(1.5, 2.2)
-        ..strokeJoin = StrokeJoin.round
-        ..color = Colors.white.withValues(alpha: .94 * alpha),
-    );
-
-    // Kilau kapsul kecil di kiri atas pin
-    canvas.save();
-    canvas.translate(-r * .36, cy - r * .36);
-    canvas.rotate(-.48);
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: r * .42, height: r * .20),
-      Paint()..color = Colors.white.withValues(alpha: .42 * alpha),
-    );
-    canvas.restore();
-
-    // Simbol kategori sederhana di tengah pin (sinkron di Canvas)
-    _drawCategorySymbol(canvas, Offset(0, cy), r * .48, categoryKey, alpha);
-
-    canvas.restore();
-  }
-
-  void _drawCategorySymbol(
-    Canvas canvas,
-    Offset c,
-    double sr,
-    String key,
-    double alpha,
-  ) {
-    final whiteStroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = (sr * .28).clamp(1.3, 2.0)
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = Colors.white.withValues(alpha: .96 * alpha);
-    final whiteFill = Paint()
-      ..color = Colors.white.withValues(alpha: .96 * alpha);
-
-    switch (key) {
-      case 'kuliner':
-        // Mangkuk sederhana
-        canvas.drawArc(
-          Rect.fromCenter(center: c.translate(0, sr * .05), width: sr * 1.6, height: sr * 1.4),
-          0,
-          math.pi,
-          true,
-          whiteFill,
-        );
-        canvas.drawLine(
-          c.translate(-sr * .85, sr * .05),
-          c.translate(sr * .85, sr * .05),
-          whiteStroke,
-        );
-      case 'kafe':
-        // Cangkir kopi
-        canvas.drawRRect(
-          RRect.fromRectAndCorners(
-            Rect.fromCenter(center: c.translate(-sr * .06, sr * .12), width: sr * 1.15, height: sr * 1.1),
-            bottomLeft: Radius.circular(sr * .45),
-            bottomRight: Radius.circular(sr * .45),
-          ),
-          whiteFill,
-        );
-        canvas.drawArc(
-          Rect.fromCenter(center: c.translate(sr * .62, sr * .08), width: sr * .55, height: sr * .55),
-          -math.pi / 2,
-          math.pi,
-          false,
-          whiteStroke,
-        );
-      case 'destinasi':
-        // Puncak gunung
-        final m = Path()
-          ..moveTo(c.dx - sr * .85, c.dy + sr * .62)
-          ..lineTo(c.dx - sr * .15, c.dy - sr * .55)
-          ..lineTo(c.dx + sr * .25, c.dy + sr * .15)
-          ..lineTo(c.dx + sr * .50, c.dy - sr * .18)
-          ..lineTo(c.dx + sr * .90, c.dy + sr * .62)
-          ..close();
-        canvas.drawPath(m, whiteFill);
-      case 'olahraga':
-        // Bola / cincin olahraga
-        canvas.drawCircle(c, sr * .78, whiteStroke);
-        canvas.drawCircle(c, sr * .24, whiteFill);
-      case 'belanja':
-        // Tas belanja
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: c.translate(0, sr * .18), width: sr * 1.25, height: sr * 1.1),
-            Radius.circular(sr * .22),
-          ),
-          whiteFill,
-        );
-        canvas.drawArc(
-          Rect.fromCenter(center: c.translate(0, -sr * .35), width: sr * .72, height: sr * .65),
-          math.pi,
-          math.pi,
-          false,
-          whiteStroke,
-        );
-      case 'menginap':
-        // Rumah kecil
-        final h = Path()
-          ..moveTo(c.dx - sr * .78, c.dy - sr * .05)
-          ..lineTo(c.dx, c.dy - sr * .78)
-          ..lineTo(c.dx + sr * .78, c.dy - sr * .05)
-          ..lineTo(c.dx + sr * .56, c.dy - sr * .05)
-          ..lineTo(c.dx + sr * .56, c.dy + sr * .68)
-          ..lineTo(c.dx - sr * .56, c.dy + sr * .68)
-          ..lineTo(c.dx - sr * .56, c.dy - sr * .05)
-          ..close();
-        canvas.drawPath(h, whiteFill);
-      default:
-        // Bintang/aktivitas (4 sudut)
-        final star = Path()
-          ..moveTo(c.dx, c.dy - sr * .88)
-          ..quadraticBezierTo(c.dx + sr * .22, c.dy - sr * .22, c.dx + sr * .88, c.dy)
-          ..quadraticBezierTo(c.dx + sr * .22, c.dy + sr * .22, c.dx, c.dy + sr * .88)
-          ..quadraticBezierTo(c.dx - sr * .22, c.dy + sr * .22, c.dx - sr * .88, c.dy)
-          ..quadraticBezierTo(c.dx - sr * .22, c.dy - sr * .22, c.dx, c.dy - sr * .88)
-          ..close();
-        canvas.drawPath(star, whiteFill);
+      paintPlacedPinLabels(canvas, placed);
     }
   }
 

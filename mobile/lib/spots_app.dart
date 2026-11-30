@@ -24,6 +24,7 @@ import 'spot.dart';
 import 'spot_views.dart';
 import 'spots_repository.dart';
 import 'welcome.dart';
+import 'ui/map_pin.dart';
 import 'ui/motion.dart';
 import 'ui/piko.dart';
 import 'ui/spot_icons.dart';
@@ -1032,14 +1033,18 @@ class _SpotsShellState extends State<SpotsShell> {
               ),
             MarkerLayer(
               markers: [
-                for (final (i, spot) in spots.indexed)
+                for (final i in [
+                  for (var j = 0; j < spots.length; j++)
+                    if (j != focused) j,
+                  if (focused >= 0 && focused < spots.length) focused,
+                ])
                   Marker(
-                    point: LatLng(spot.lat, spot.lng),
-                    width: 60,
-                    height: 66,
+                    point: LatLng(spots[i].lat, spots[i].lng),
+                    width: SpotsMapPin.markerWidth(44),
+                    height: SpotsMapPin.markerHeight(44),
                     alignment: Alignment.topCenter,
                     child: _MapPin(
-                      spot: spot,
+                      spot: spots[i],
                       index: i,
                       active: i == focused,
                       onTap: () {
@@ -1055,6 +1060,14 @@ class _SpotsShellState extends State<SpotsShell> {
                     ),
                   ),
               ],
+            ),
+            SpotsMapLabelsLayer(
+              spots: spots,
+              focusedIndex: focused,
+              pinSize: 44,
+              activeScale: 1.14,
+              topInset: MediaQuery.paddingOf(context).top + 74,
+              bottomInset: spots.isEmpty ? 32 : bottomInset + 132,
             ),
             const RichAttributionWidget(
               alignment: AttributionAlignment.bottomLeft,
@@ -2044,6 +2057,7 @@ class _MapPinState extends State<_MapPin> with SingleTickerProviderStateMixin {
       button: true,
       label: widget.spot.title,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: AnimatedBuilder(
           animation: controller,
@@ -2051,55 +2065,19 @@ class _MapPinState extends State<_MapPin> with SingleTickerProviderStateMixin {
             alignment: Alignment.bottomCenter,
             scale:
                 (.86 + motionCurve.transform(controller.value) * .14) *
-                (widget.active ? 1.1 : 1),
+                (widget.active ? 1.14 : 1),
             child: child,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: motionTime(context, motionPage),
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: widget.active ? blue : Colors.white,
-                  borderRadius: BorderRadius.circular(17),
-                  border: Border.all(
-                    color: widget.active ? ink : line,
-                    width: 2,
-                  ),
-                  boxShadow: surfaceShadow,
-                ),
-                child: SpotIcon(
-                  category.glyph,
-                  size: 28,
-                  color: widget.active ? Colors.white : ink,
-                  accent: widget.active ? yellow : category.color,
-                ),
-              ),
-              CustomPaint(size: const Size(14, 10), painter: _Tail()),
-            ],
+          child: SpotsMapPin(
+            categoryKey: widget.spot.category,
+            color: category.color,
+            size: 44,
+            active: widget.active,
           ),
         ),
       ),
     );
   }
-}
-
-class _Tail extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width / 2, size.height)
-      ..lineTo(size.width, 0)
-      ..close();
-    canvas.drawPath(path, Paint()..color = ink);
-  }
-
-  @override
-  bool shouldRepaint(_Tail old) => false;
 }
 
 class _MiniCard extends StatelessWidget {

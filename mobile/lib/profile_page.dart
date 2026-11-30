@@ -14,6 +14,7 @@ import 'share.dart';
 import 'spot.dart';
 import 'spot_views.dart';
 import 'spots_repository.dart';
+import 'ui/map_pin.dart';
 import 'ui/motion.dart';
 import 'ui/piko.dart';
 import 'ui/spot_icons.dart';
@@ -1013,34 +1014,27 @@ class _SpotMap extends StatelessWidget {
                     for (final s in spots)
                       Marker(
                         point: LatLng(s.lat, s.lng),
-                        width: 44,
-                        height: 44,
+                        width: SpotsMapPin.markerWidth(38),
+                        height: SpotsMapPin.markerHeight(38),
+                        alignment: Alignment.topCenter,
                         child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => openSpot(context, s, repo, () {}),
-                          child: Container(
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: categoryOf(s.category).color,
-                              borderRadius: BorderRadius.circular(15),
-                              border: Border.all(color: Colors.white, width: 3),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: ink.withValues(alpha: .25),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: SpotIcon(
-                              categoryOf(s.category).glyph,
-                              size: 22,
-                              color: Colors.white,
-                              tint: false,
-                            ),
+                          child: SpotsMapPin(
+                            categoryKey: s.category,
+                            color: categoryOf(s.category).color,
+                            size: 38,
                           ),
                         ),
                       ),
                   ],
+                ),
+                SpotsMapLabelsLayer(
+                  spots: spots,
+                  pinSize: 38,
+                  activeScale: 1.0,
+                  topInset: 8,
+                  bottomInset: 14,
                 ),
               ],
             ),

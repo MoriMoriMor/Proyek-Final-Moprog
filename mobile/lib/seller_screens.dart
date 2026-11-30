@@ -10,6 +10,7 @@ import 'route_page.dart';
 import 'spot.dart';
 import 'spot_views.dart';
 import 'spots_repository.dart';
+import 'ui/map_pin.dart';
 import 'ui/motion.dart';
 import 'ui/piko.dart';
 import 'ui/spot_icons.dart';
@@ -323,13 +324,14 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
                 markers: [
                   Marker(
                     point: point!,
-                    width: 44,
-                    height: 52,
+                    width: SpotsMapPin.markerWidth(42),
+                    height: SpotsMapPin.markerHeight(42),
                     alignment: Alignment.topCenter,
-                    child: SpotIcon(
-                      Glyph.pin,
-                      size: 44,
-                      accent: marketCategoryOf(category).color,
+                    child: SpotsMapPin(
+                      categoryKey: 'belanja',
+                      color: marketCategoryOf(category).color,
+                      size: 42,
+                      active: true,
                     ),
                   ),
                 ],

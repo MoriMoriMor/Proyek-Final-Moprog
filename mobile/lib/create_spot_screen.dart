@@ -12,6 +12,7 @@ import 'profile_page.dart';
 import 'spot.dart';
 import 'spot_views.dart';
 import 'spots_repository.dart';
+import 'ui/map_pin.dart';
 import 'ui/motion.dart';
 import 'ui/piko.dart';
 import 'ui/spot_icons.dart';
@@ -586,8 +587,8 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
                         markers: [
                           Marker(
                             point: point!,
-                            width: 44,
-                            height: 52,
+                            width: SpotsMapPin.markerWidth(42),
+                            height: SpotsMapPin.markerHeight(42),
                             alignment: Alignment.topCenter,
                             child: TweenAnimationBuilder<double>(
                               key: ValueKey(point),
@@ -598,11 +599,11 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
                                 offset: Offset(0, dy),
                                 child: child,
                               ),
-                              child: SpotIcon(
-                                Glyph.pin,
-                                size: 44,
-                                color: ink,
-                                accent: categoryOf(category).color,
+                              child: SpotsMapPin(
+                                categoryKey: category,
+                                color: categoryOf(category).color,
+                                size: 42,
+                                active: true,
                               ),
                             ),
                           ),

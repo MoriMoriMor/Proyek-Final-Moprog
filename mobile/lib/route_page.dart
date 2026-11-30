@@ -8,23 +8,26 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import 'spot.dart';
+import 'ui/map_pin.dart';
 import 'ui/motion.dart';
 import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
 Future<void> openRoute(BuildContext context, Spot spot) =>
-    openRouteTo(context, spot.title, spot.lat, spot.lng);
+    openRouteTo(context, spot.title, spot.lat, spot.lng, category: spot.category);
 
 Future<void> openRouteTo(
   BuildContext context,
   String name,
   double lat,
-  double lng,
-) => Navigator.push(
+  double lng, {
+  String category = 'belanja',
+}) => Navigator.push(
   context,
   MaterialPageRoute(
-    builder: (_) => RoutePage(name: name, lat: lat, lng: lng),
+    builder: (_) =>
+        RoutePage(name: name, lat: lat, lng: lng, category: category),
   ),
 );
 
@@ -46,8 +49,9 @@ class RoutePage extends StatefulWidget {
     required this.name,
     required this.lat,
     required this.lng,
+    this.category = 'belanja',
   });
-  final String name;
+  final String name, category;
   final double lat, lng;
   @override
   State<RoutePage> createState() => _RoutePageState();
@@ -199,14 +203,14 @@ class _RoutePageState extends State<RoutePage> {
                     ),
                   Marker(
                     point: to,
-                    width: 46,
-                    height: 52,
+                    width: SpotsMapPin.markerWidth(44),
+                    height: SpotsMapPin.markerHeight(44),
                     alignment: Alignment.topCenter,
-                    child: SpotIcon(
-                      Glyph.pin,
-                      size: 46,
-                      color: coral,
-                      accent: Colors.white,
+                    child: SpotsMapPin(
+                      categoryKey: widget.category,
+                      color: categoryOf(widget.category).color,
+                      size: 44,
+                      active: true,
                     ),
                   ),
                 ],
