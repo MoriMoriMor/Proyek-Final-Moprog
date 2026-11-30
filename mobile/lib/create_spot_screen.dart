@@ -568,6 +568,7 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
                   options: MapOptions(
                     initialCenter: center,
                     initialZoom: point == null ? 11 : 16,
+                    backgroundColor: spotsMapCanvasColor,
                     onTap: (_, latLng) {
                       setState(() {
                         point = latLng;
@@ -577,11 +578,7 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
                     },
                   ),
                   children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.spots.app',
-                    ),
+                    const SpotsMapTileLayer(),
                     if (point != null)
                       MarkerLayer(
                         markers: [

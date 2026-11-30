@@ -996,17 +996,25 @@ class _SpotsShellState extends State<SpotsShell> {
             ? LatLng(spots.first.lat, spots.first.lng)
             : const LatLng(-6.2088, 106.8456));
     final bottomInset = wide ? 24.0 : 112.0;
+    final placeGroups = groupSpotsByPlace(spots);
+    final orderedPlaceGroups = [
+      for (final g in placeGroups)
+        if (!g.isActive(focused)) g,
+      for (final g in placeGroups)
+        if (g.isActive(focused)) g,
+    ];
     return Stack(
       children: [
         FlutterMap(
           key: ValueKey('map-$farAway-${spots.isEmpty}'),
           mapController: mapController,
-          options: MapOptions(initialCenter: center, initialZoom: 12),
+          options: MapOptions(
+            initialCenter: center,
+            initialZoom: 12,
+            backgroundColor: spotsMapCanvasColor,
+          ),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.spots.app',
-            ),
+            const SpotsMapTileLayer(),
             if (here != null)
               CircleLayer(
                 circles: [
@@ -1033,37 +1041,43 @@ class _SpotsShellState extends State<SpotsShell> {
               ),
             MarkerLayer(
               markers: [
-                for (final i in [
-                  for (var j = 0; j < spots.length; j++)
-                    if (j != focused) j,
-                  if (focused >= 0 && focused < spots.length) focused,
-                ])
-                  Marker(
-                    point: LatLng(spots[i].lat, spots[i].lng),
-                    width: SpotsMapPin.markerWidth(44),
-                    height: SpotsMapPin.markerHeight(44),
-                    alignment: Alignment.topCenter,
-                    child: _MapPin(
-                      spot: spots[i],
-                      index: i,
-                      active: i == focused,
-                      onTap: () {
-                        setState(() => focused = i);
-                        if (carousel.hasClients) {
-                          carousel.animateToPage(
-                            i,
-                            duration: const Duration(milliseconds: 380),
-                            curve: Curves.easeOutCubic,
-                          );
-                        }
-                      },
-                    ),
-                  ),
+                for (final group in orderedPlaceGroups)
+                  () {
+                    final rep = group.representative(spots, focused);
+                    final active = group.isActive(focused);
+                    return Marker(
+                      point: LatLng(rep.lat, rep.lng),
+                      width: SpotsMapPin.markerWidth(44),
+                      height: SpotsMapPin.markerHeight(44),
+                      alignment: Alignment.topCenter,
+                      child: _MapPin(
+                        spot: rep,
+                        index: group.indices.first,
+                        active: active,
+                        onTap: () {
+                          final nextIdx = active && group.indices.length > 1
+                              ? group.indices[
+                                    (group.indices.indexOf(focused) + 1) %
+                                        group.indices.length]
+                              : group.indices.first;
+                          setState(() => focused = nextIdx);
+                          if (carousel.hasClients) {
+                            carousel.animateToPage(
+                              nextIdx,
+                              duration: const Duration(milliseconds: 380),
+                              curve: Curves.easeOutCubic,
+                            );
+                          }
+                        },
+                      ),
+                    );
+                  }(),
               ],
             ),
             SpotsMapLabelsLayer(
               spots: spots,
               focusedIndex: focused,
+              userPoint: here,
               pinSize: 44,
               activeScale: 1.14,
               topInset: MediaQuery.paddingOf(context).top + 74,
@@ -1072,7 +1086,7 @@ class _SpotsShellState extends State<SpotsShell> {
             const RichAttributionWidget(
               alignment: AttributionAlignment.bottomLeft,
               attributions: [
-                TextSourceAttribution('OpenStreetMap contributors'),
+                TextSourceAttribution('OpenStreetMap contributors · HOT'),
               ],
             ),
           ],

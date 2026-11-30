@@ -1003,30 +1003,31 @@ class _SpotMap extends StatelessWidget {
                       ),
                 initialCenter: points.first,
                 initialZoom: 12,
+                backgroundColor: spotsMapCanvasColor,
               ),
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.spots.app',
-                ),
+                const SpotsMapTileLayer(),
                 MarkerLayer(
                   markers: [
-                    for (final s in spots)
-                      Marker(
-                        point: LatLng(s.lat, s.lng),
-                        width: SpotsMapPin.markerWidth(38),
-                        height: SpotsMapPin.markerHeight(38),
-                        alignment: Alignment.topCenter,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => openSpot(context, s, repo, () {}),
-                          child: SpotsMapPin(
-                            categoryKey: s.category,
-                            color: categoryOf(s.category).color,
-                            size: 38,
+                    for (final g in groupSpotsByPlace(spots))
+                      () {
+                        final s = g.representative(spots);
+                        return Marker(
+                          point: LatLng(s.lat, s.lng),
+                          width: SpotsMapPin.markerWidth(38),
+                          height: SpotsMapPin.markerHeight(38),
+                          alignment: Alignment.topCenter,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => openSpot(context, s, repo, () {}),
+                            child: SpotsMapPin(
+                              categoryKey: s.category,
+                              color: categoryOf(s.category).color,
+                              size: 38,
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      }(),
                   ],
                 ),
                 SpotsMapLabelsLayer(

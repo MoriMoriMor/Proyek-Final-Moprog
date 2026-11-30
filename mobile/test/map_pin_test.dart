@@ -2,11 +2,123 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spots/spot.dart';
 import 'package:spots/ui/earth_globe.dart';
 import 'package:spots/ui/map_pin.dart';
 import 'package:spots/ui/theme.dart';
 
+Spot _spot({
+  required String id,
+  required String title,
+  required double lat,
+  required double lng,
+  String? placeId,
+  int likes = 1,
+}) => Spot(
+  id: id,
+  ownerId: 'u1',
+  author: 'Warga',
+  title: title,
+  city: 'Surabaya',
+  category: 'kuliner',
+  story: '',
+  lat: lat,
+  lng: lng,
+  media: const [],
+  likes: likes,
+  saves: 0,
+  comments: 0,
+  liked: false,
+  saved: false,
+  placeId: placeId,
+);
+
 void main() {
+  test('beberapa post pada satu tempat digabung jadi satu grup dan satu label', () {
+    final spots = [
+      _spot(
+        id: 's1',
+        title: 'tempat',
+        lat: -7.2820,
+        lng: 112.7950,
+        placeId: 'p-its',
+        likes: 2,
+      ),
+      _spot(
+        id: 's2',
+        title: 'tempat',
+        lat: -7.2821,
+        lng: 112.7951,
+        placeId: 'p-its',
+        likes: 9,
+      ),
+      // Post tanpa placeId tetapi nama & lokasi di tempat yang sama (< 250 m)
+      _spot(
+        id: 's3',
+        title: '  TEMPAT ',
+        lat: -7.2822,
+        lng: 112.7952,
+        likes: 4,
+      ),
+      // Tempat berbeda
+      _spot(
+        id: 's4',
+        title: 'rawon setan',
+        lat: -7.2590,
+        lng: 112.7380,
+        placeId: 'p-rawon',
+      ),
+    ];
+
+    final groups = groupSpotsByPlace(spots);
+    expect(groups.length, 2);
+    expect(groups.first.indices, [0, 1, 2]);
+    // Saat tidak fokus, wakil grup adalah yang paling ramai (s2)
+    expect(groups.first.representative(spots).id, 's2');
+    // Saat fokus ke indeks 0, wakil mengikuti spot fokus
+    expect(groups.first.representative(spots, 0).id, 's1');
+
+    // Bahkan bila dua permintaan label identik berdekatan masuk ke solver kartografi,
+    // hanya 1 label berkapitalisasi rapi ("Tempat") yang digambar dan menghindar dari _MeDot.
+    const pinTip = Offset(180, 160);
+    final pRect = chibiPinBounds(tipAnchor: pinTip, size: 44);
+    final meDotRect = Rect.fromCircle(center: const Offset(180, 170), radius: 13);
+
+    final labels = solveCartographicMapLabels(
+      safeBounds: const Rect.fromLTWH(8, 8, 360, 420),
+      requests: [
+        PinLabelRequest(
+          tipAnchor: pinTip,
+          pinRect: pRect,
+          color: tomato,
+          label: 'tempat',
+          active: true,
+        ),
+        PinLabelRequest(
+          tipAnchor: const Offset(184, 162),
+          pinRect: pRect,
+          color: tomato,
+          label: 'tempat',
+        ),
+      ],
+      obstacles: [pRect, meDotRect],
+    );
+
+    expect(labels.length, 1);
+    expect(labels.single.label, 'Tempat');
+    expect(labels.single.rect.overlaps(pRect), isFalse);
+    expect(labels.single.rect.overlaps(meDotRect), isFalse);
+    // Karena bagian bawah terhalang _MeDot, solver memindahkan ke kanan kepala pin (rata kiri)
+    expect(labels.single.side, PinLabelSide.right);
+    expect(labels.single.textPainter.textAlign, TextAlign.left);
+  });
+
+  test('formatPlaceLabel merapikan huruf kecil tanpa merusak singkatan', () {
+    expect(formatPlaceLabel('tempat'), 'Tempat');
+    expect(formatPlaceLabel('warkop pojok keputih'), 'Warkop Pojok Keputih');
+    expect(formatPlaceLabel('Kantin ITS'), 'Kantin ITS');
+  });
+
   test('label pin yang berdekatan vertikal (Istanbul & Kairo) tidak menimpa pin', () {
     const istanbulTip = Offset(180, 140);
     const kairoTip = Offset(186, 182);

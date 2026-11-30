@@ -160,12 +160,13 @@ class _RoutePageState extends State<RoutePage> {
         children: [
           FlutterMap(
             mapController: map,
-            options: MapOptions(initialCenter: to, initialZoom: 14),
+            options: MapOptions(
+              initialCenter: to,
+              initialZoom: 14,
+              backgroundColor: spotsMapCanvasColor,
+            ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.spots.app',
-              ),
+              const SpotsMapTileLayer(),
               if (path.isNotEmpty)
                 PolylineLayer(
                   polylines: [
@@ -215,10 +216,39 @@ class _RoutePageState extends State<RoutePage> {
                   ),
                 ],
               ),
+              SpotsMapLabelsLayer(
+                spots: [
+                  Spot(
+                    id: 'route-dest',
+                    ownerId: '',
+                    author: '',
+                    title: widget.name,
+                    city: '',
+                    category: widget.category,
+                    story: '',
+                    lat: widget.lat,
+                    lng: widget.lng,
+                    media: const [],
+                    likes: 0,
+                    saves: 0,
+                    comments: 0,
+                    liked: false,
+                    saved: false,
+                  ),
+                ],
+                focusedIndex: 0,
+                userPoint: from,
+                pinSize: 44,
+                activeScale: 1.0,
+                topInset: top + 72,
+                bottomInset: 200,
+              ),
               const RichAttributionWidget(
                 alignment: AttributionAlignment.bottomLeft,
                 attributions: [
-                  TextSourceAttribution('OpenStreetMap contributors · OSRM'),
+                  TextSourceAttribution(
+                    'OpenStreetMap contributors · HOT · OSRM',
+                  ),
                 ],
               ),
             ],

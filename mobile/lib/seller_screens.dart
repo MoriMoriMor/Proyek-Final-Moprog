@@ -306,6 +306,7 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
           options: MapOptions(
             initialCenter: point ?? const LatLng(-6.2088, 106.8456),
             initialZoom: point == null ? 11 : 16,
+            backgroundColor: spotsMapCanvasColor,
             onTap: (_, latLng) {
               setState(() {
                 point = latLng;
@@ -315,10 +316,7 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
             },
           ),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.spots.app',
-            ),
+            const SpotsMapTileLayer(),
             if (point != null)
               MarkerLayer(
                 markers: [
