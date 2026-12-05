@@ -130,6 +130,7 @@ class ProfilePage extends StatefulWidget {
     this.extras = const [],
     this.onCreate,
     this.onSignOut,
+    this.refreshTick = 0,
   });
 
   final SpotsRepository repo;
@@ -141,6 +142,7 @@ class ProfilePage extends StatefulWidget {
   /// Kartu tambahan khusus pemilik, misalnya toko dan ajak teman.
   final List<Widget> extras;
   final VoidCallback? onCreate, onSignOut;
+  final int refreshTick;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -162,6 +164,15 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     load();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick ||
+        oldWidget.userId != widget.userId) {
+      load();
+    }
   }
 
   Future<void> load() async {
@@ -324,7 +335,96 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           );
     if (widget.embedded) return body;
-    return Scaffold(backgroundColor: pale, body: body);
+    return Scaffold(backgroundColor: bgOf(context), body: body);
+  }
+
+  Future<void> _userModerationMenu(UserProfile p) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ListTile(
+                leading: const SpotIcon(Glyph.flag, accent: danger),
+                title: const Text(
+                  'Laporkan akun',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+                onTap: () => Navigator.pop(context, 'report'),
+              ),
+              ListTile(
+                leading: SpotIcon(
+                  Glyph.close,
+                  color: blocked ? piko : danger,
+                  accent: coral,
+                ),
+                title: Text(
+                  blocked ? 'Buka blokir @${p.username}' : 'Blokir pengguna',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: blocked ? piko : danger,
+                  ),
+                ),
+                onTap: () => Navigator.pop(context, 'block'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'report') {
+      await showReportSheet(
+        context,
+        repo,
+        targetType: 'user',
+        targetId: widget.userId,
+        title: 'Laporkan akun',
+      );
+      return;
+    }
+    if (repo.userId == null) {
+      await openAuth(context, repo);
+      return;
+    }
+    final nextBlock = !blocked;
+    if (nextBlock) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Blokir ${p.displayName}?'),
+          content: const Text(
+            'Semua spot dan komentarnya tidak akan tampil lagi untukmu.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Blokir', style: TextStyle(color: danger)),
+            ),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
+    }
+    try {
+      await repo.setBlocked(widget.userId, nextBlock);
+      if (!mounted) return;
+      setState(() => blocked = nextBlock);
+      message(
+        context,
+        nextBlock ? '${p.displayName} diblokir.' : 'Blokir dibuka.',
+      );
+    } catch (e) {
+      if (mounted) message(context, friendlyError(e));
+    }
   }
 
   Widget _topRow(UserProfile p) => Row(
@@ -342,7 +442,7 @@ class _ProfilePageState extends State<ProfilePage> {
           '@${p.username}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: title.copyWith(fontSize: 20),
+          style: title.copyWith(fontSize: 20, color: inkOf(context)),
         ),
       ),
       if (self) ...[
@@ -361,6 +461,12 @@ class _ProfilePageState extends State<ProfilePage> {
             onChanged: load,
             onSignOut: widget.onSignOut,
           ),
+        ),
+      ] else ...[
+        GlassButton(
+          glyph: Glyph.flag,
+          label: 'Laporkan atau blokir',
+          onTap: () => _userModerationMenu(p),
         ),
       ],
     ],
@@ -515,15 +621,15 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _actions(UserProfile p) {
     final share = Expanded(
       child: Chunky(
-        color: Colors.white,
-        edge: line,
-        border: line,
+        color: cardOf(context),
+        edge: lineOf(context),
+        border: lineOf(context),
         expand: true,
         padding: const EdgeInsets.symmetric(vertical: 12),
         onTap: () => shareProfile(context, p, stats),
-        child: const Text(
+        child: Text(
           'Bagikan profil',
-          style: TextStyle(color: ink, fontSize: 15),
+          style: TextStyle(color: inkOf(context), fontSize: 15),
         ),
       ),
     );

@@ -174,9 +174,27 @@ class SpotComment {
     this.parentId,
     this.replyToUsername,
     this.replyToAuthor,
+    this.likes = 0,
+    this.liked = false,
   });
   final String id, author, body, userId, username;
   final String? avatar, parentId, replyToUsername, replyToAuthor;
+  final int likes;
+  final bool liked;
+
+  SpotComment copyWith({int? likes, bool? liked}) => SpotComment(
+    id: id,
+    author: author,
+    body: body,
+    userId: userId,
+    username: username,
+    avatar: avatar,
+    parentId: parentId,
+    replyToUsername: replyToUsername,
+    replyToAuthor: replyToAuthor,
+    likes: likes ?? this.likes,
+    liked: liked ?? this.liked,
+  );
 
   factory SpotComment.fromJson(Map<String, dynamic> json) {
     final profile = json['profiles'] as Map?;
@@ -190,6 +208,8 @@ class SpotComment {
       parentId: json['parent_id'] as String?,
       replyToUsername: json['reply_to_username'] as String?,
       replyToAuthor: json['reply_to_author'] as String?,
+      likes: (json['likes'] as num?)?.toInt() ?? 0,
+      liked: json['liked'] as bool? ?? false,
     );
   }
 }

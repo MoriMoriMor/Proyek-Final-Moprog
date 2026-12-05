@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'profile_page.dart';
 import 'seller_screens.dart';
 import 'spot.dart';
 import 'spot_views.dart';
 import 'spots_repository.dart';
+import 'ui/piko.dart';
 import 'ui/preferences.dart';
 import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
@@ -76,6 +78,71 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) message(context, 'Masuk sebagai Admin ACC Toko.');
   }
 
+  Future<void> _signInAdminLive() async {
+    final emailCtrl = TextEditingController(text: 'admin@spots.id');
+    final passCtrl = TextEditingController(text: 'admin123');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Masuk Akun Admin'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Gunakan akun admin default (admin@spots.id / admin123). Pastikan migrasi 202612060002_admin_account.sql sudah dijalankan di Supabase SQL Editor.',
+              style: small,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(hintText: 'Email admin'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: passCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(hintText: 'Kata sandi'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Masuk'),
+          ),
+        ],
+      ),
+    );
+    final email = emailCtrl.text.trim();
+    final pass = passCtrl.text;
+    emailCtrl.dispose();
+    passCtrl.dispose();
+    if (ok != true || !mounted) return;
+    try {
+      await widget.repo.signIn(email, pass);
+      if (!mounted) return;
+      await load();
+      widget.onChanged?.call();
+      if (!mounted) return;
+      if (admin) {
+        message(context, 'Masuk sebagai Admin.');
+      } else {
+        message(
+          context,
+          'Akun masuk, tetapi belum terdaftar di tabel public.app_admins.',
+        );
+      }
+    } catch (e) {
+      if (mounted) message(context, friendlyError(e));
+    }
+  }
+
   Widget _topHeader() => Row(
     children: [
       GlassButton(
@@ -89,7 +156,7 @@ class _SettingsPageState extends State<SettingsPage> {
           'Pengaturan',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: display(24),
+          style: display(24, color: inkOf(context)),
         ),
       ),
     ],
@@ -100,7 +167,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final top = MediaQuery.paddingOf(context).top;
     final me = widget.repo.userId;
     return Scaffold(
-      backgroundColor: pale,
+      backgroundColor: bgOf(context),
       body: ScrollRevealShell(
         maxWidth: 680,
         header: _topHeader(),
@@ -159,10 +226,10 @@ class _SettingsPageState extends State<SettingsPage> {
                                   widget.repo.email,
                               ].join(' · '),
                             ),
-                            trailing: const SpotIcon(
+                            trailing: SpotIcon(
                               Glyph.pencil,
                               size: 18,
-                              color: muted,
+                              color: mutedOf(context),
                               tint: false,
                             ),
                             onTap: profile == null
@@ -183,7 +250,33 @@ class _SettingsPageState extends State<SettingsPage> {
                                     }
                                   },
                           ),
-                          const Divider(height: 1, color: line),
+                          Divider(height: 1, color: lineOf(context)),
+                          ListTile(
+                            leading: const SpotIcon(
+                              Glyph.flag,
+                              size: 20,
+                              accent: coral,
+                            ),
+                            title: const Text(
+                              'Daftar blokir',
+                              style: TextStyle(fontWeight: FontWeight.w900),
+                            ),
+                            subtitle: const Text(
+                              'Kelola pengguna yang kamu blokir.',
+                            ),
+                            onTap: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => BlockedUsersPage(
+                                    repo: widget.repo,
+                                    onChanged: widget.onChanged,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: lineOf(context)),
                           ListTile(
                             leading: const SpotIcon(
                               Glyph.exit,
@@ -211,59 +304,99 @@ class _SettingsPageState extends State<SettingsPage> {
                         ],
                       ],
                     ),
-                    if (admin || widget.repo.isDemo) ...[
-                      const SizedBox(height: 14),
-                      _Section(
-                        title: 'Admin Toko',
-                        children: [
-                          if (admin)
-                            ListTile(
-                              leading: const SpotIcon(
-                                Glyph.shield,
-                                size: 22,
-                                accent: grape,
-                              ),
-                              title: const Text(
-                                'ACC Pengajuan Toko',
-                                style: TextStyle(fontWeight: FontWeight.w900),
-                              ),
-                              subtitle: const Text(
-                                'Setujui atau tolak toko baru yang mendaftar.',
-                              ),
-                              trailing: const Pill(
-                                color: Color(0xFFF1ECFF),
-                                child: Text(
-                                  'Admin',
-                                  style: TextStyle(color: grape),
-                                ),
-                              ),
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      AdminReviewPage(repo: widget.repo),
-                                ),
-                              ),
-                            )
-                          else
-                            ListTile(
-                              leading: const SpotIcon(
-                                Glyph.shield,
-                                size: 22,
-                                accent: grape,
-                              ),
-                              title: const Text(
-                                'Masuk akun Admin (Demo)',
-                                style: TextStyle(fontWeight: FontWeight.w900),
-                              ),
-                              subtitle: const Text(
-                                'Gunakan admin@spots.id untuk review & ACC toko.',
-                              ),
-                              onTap: _signInAdminDemo,
+                    const SizedBox(height: 14),
+                    _Section(
+                      title: 'Admin Toko',
+                      children: [
+                        if (admin)
+                          ListTile(
+                            leading: const SpotIcon(
+                              Glyph.shield,
+                              size: 22,
+                              accent: grape,
                             ),
+                            title: const Text(
+                              'ACC Pengajuan Toko',
+                              style: TextStyle(fontWeight: FontWeight.w900),
+                            ),
+                            subtitle: const Text(
+                              'Setujui atau tolak toko baru yang mendaftar.',
+                            ),
+                            trailing: const Pill(
+                              color: Color(0xFFF1ECFF),
+                              child: Text(
+                                'Admin',
+                                style: TextStyle(color: grape),
+                              ),
+                            ),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    AdminReviewPage(repo: widget.repo),
+                              ),
+                            ),
+                          )
+                        else if (widget.repo.isDemo)
+                          ListTile(
+                            leading: const SpotIcon(
+                              Glyph.shield,
+                              size: 22,
+                              accent: grape,
+                            ),
+                            title: const Text(
+                              'Masuk akun Admin (Demo)',
+                              style: TextStyle(fontWeight: FontWeight.w900),
+                            ),
+                            subtitle: const Text(
+                              'Gunakan admin@spots.id untuk review & ACC toko.',
+                            ),
+                            onTap: _signInAdminDemo,
+                          )
+                        else ...[
+                          ListTile(
+                            leading: const SpotIcon(
+                              Glyph.shield,
+                              size: 22,
+                              accent: grape,
+                            ),
+                            title: const Text(
+                              'Masuk sebagai Admin',
+                              style: TextStyle(fontWeight: FontWeight.w900),
+                            ),
+                            subtitle: const Text(
+                              'Login dengan akun admin@spots.id (sandi: admin123).',
+                            ),
+                            onTap: _signInAdminLive,
+                          ),
+                          if (me != null) ...[
+                            Divider(height: 1, color: lineOf(context)),
+                            ListTile(
+                              leading: const SpotIcon(
+                                Glyph.share,
+                                size: 19,
+                                accent: piko,
+                              ),
+                              title: const Text(
+                                'Salin User ID (untuk app_admins)',
+                                style: TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                              subtitle: Text(
+                                me,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              onTap: () async {
+                                await Clipboard.setData(ClipboardData(text: me));
+                                if (context.mounted) {
+                                  message(context, 'User ID disalin.');
+                                }
+                              },
+                            ),
+                          ],
                         ],
-                      ),
-                    ],
+                      ],
+                    ),
                     const SizedBox(height: 14),
                     ListenableBuilder(
                       listenable: AppPreferences.instance,
@@ -272,6 +405,19 @@ class _SettingsPageState extends State<SettingsPage> {
                         return _Section(
                           title: 'Tampilan & Preferensi',
                           children: [
+                            SwitchListTile.adaptive(
+                              value: prefs.darkMode,
+                              activeTrackColor: piko,
+                              title: const Text(
+                                'Mode gelap',
+                                style: TextStyle(fontWeight: FontWeight.w900),
+                              ),
+                              subtitle: const Text(
+                                'Tampilan gelap yang nyaman di malam hari.',
+                              ),
+                              onChanged: prefs.setDarkMode,
+                            ),
+                            Divider(height: 1, color: lineOf(context)),
                             SwitchListTile.adaptive(
                               value: prefs.reduceMotion,
                               activeTrackColor: piko,
@@ -284,20 +430,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                               onChanged: prefs.setReduceMotion,
                             ),
-                            const Divider(height: 1, color: line),
-                            SwitchListTile.adaptive(
-                              value: prefs.compactFeed,
-                              activeTrackColor: piko,
-                              title: const Text(
-                                'Mode ringkas',
-                                style: TextStyle(fontWeight: FontWeight.w900),
-                              ),
-                              subtitle: const Text(
-                                'Tampilkan kartu lebih padat saat menjelajah.',
-                              ),
-                              onChanged: prefs.setCompactFeed,
-                            ),
-                            const Divider(height: 1, color: line),
+                            Divider(height: 1, color: lineOf(context)),
                             SwitchListTile.adaptive(
                               value: prefs.notificationsEnabled,
                               activeTrackColor: piko,
@@ -360,21 +493,134 @@ class _Section extends StatelessWidget {
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-        child: Text(title, style: small.copyWith(fontSize: 13)),
+        child: Text(
+          title,
+          style: small.copyWith(fontSize: 13, color: mutedOf(context)),
+        ),
       ),
       Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: line, width: 1.5),
+          border: Border.all(color: lineOf(context), width: 1.5),
           boxShadow: surfaceShadow,
         ),
         child: Material(
-          color: Colors.white,
+          color: cardOf(context),
           borderRadius: BorderRadius.circular(22.5),
           clipBehavior: Clip.antiAlias,
           child: Column(mainAxisSize: MainAxisSize.min, children: children),
         ),
       ),
     ],
+  );
+}
+
+/// Halaman kelola daftar pengguna yang diblokir.
+class BlockedUsersPage extends StatefulWidget {
+  const BlockedUsersPage({
+    super.key,
+    required this.repo,
+    this.onChanged,
+  });
+
+  final SpotsRepository repo;
+  final VoidCallback? onChanged;
+
+  @override
+  State<BlockedUsersPage> createState() => _BlockedUsersPageState();
+}
+
+class _BlockedUsersPageState extends State<BlockedUsersPage> {
+  late Future<List<UserProfile>> _future = widget.repo.blockedUsers();
+
+  void _reload() => setState(() => _future = widget.repo.blockedUsers());
+
+  Future<void> _unblock(UserProfile u) async {
+    try {
+      await widget.repo.setBlocked(u.id, false);
+      if (!mounted) return;
+      _reload();
+      widget.onChanged?.call();
+      message(
+        context,
+        '${u.username.isNotEmpty ? '@${u.username}' : u.displayName} dibuka blokirnya.',
+      );
+    } catch (e) {
+      if (mounted) message(context, friendlyError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: bgOf(context),
+    appBar: AppBar(
+      title: Text(
+        'Daftar blokir',
+        style: display(22, color: inkOf(context)),
+      ),
+    ),
+    body: FutureBuilder<List<UserProfile>>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Center(
+            child: Notice(friendlyError(snap.error!), onRetry: _reload),
+          );
+        }
+        if (!snap.hasData) {
+          return const Center(child: SpotsLogoLoader(compact: true));
+        }
+        final list = snap.data!;
+        if (list.isEmpty) {
+          return const EmptyState(
+            title: 'Belum ada yang diblokir.',
+            mood: PikoMood.happy,
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          itemCount: list.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, i) {
+            final u = list[i];
+            return Container(
+              decoration: BoxDecoration(
+                color: cardOf(context),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: lineOf(context)),
+              ),
+              child: ListTile(
+                leading: Avatar(
+                  u.displayName,
+                  size: 40,
+                  url: widget.repo.avatarUrl(u.avatarPath),
+                ),
+                title: Text(
+                  u.displayName,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: inkOf(context),
+                  ),
+                ),
+                subtitle: Text(
+                  u.username.isEmpty ? u.id : '@${u.username}',
+                  style: small.copyWith(color: mutedOf(context)),
+                ),
+                trailing: TextButton(
+                  onPressed: () => _unblock(u),
+                  child: const Text(
+                    'Buka blokir',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: piko,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ),
   );
 }

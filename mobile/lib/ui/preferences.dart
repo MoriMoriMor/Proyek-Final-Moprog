@@ -7,12 +7,12 @@ class AppPreferences extends ChangeNotifier {
   static final instance = AppPreferences._();
 
   static const _kReduceMotion = 'pref_reduce_motion';
-  static const _kCompactFeed = 'pref_compact_feed';
+  static const _kDarkMode = 'pref_dark_mode';
   static const _kNotifications = 'pref_notifications';
 
   SharedPreferences? _prefs;
   bool reduceMotion = false;
-  bool compactFeed = false;
+  bool darkMode = false;
   bool notificationsEnabled = true;
 
   Future<void> load() async {
@@ -22,7 +22,7 @@ class AppPreferences extends ChangeNotifier {
       _prefs = null;
     }
     reduceMotion = _prefs?.getBool(_kReduceMotion) ?? false;
-    compactFeed = _prefs?.getBool(_kCompactFeed) ?? false;
+    darkMode = _prefs?.getBool(_kDarkMode) ?? false;
     notificationsEnabled = _prefs?.getBool(_kNotifications) ?? true;
     notifyListeners();
   }
@@ -34,11 +34,11 @@ class AppPreferences extends ChangeNotifier {
     await _prefs?.setBool(_kReduceMotion, value);
   }
 
-  Future<void> setCompactFeed(bool value) async {
-    if (compactFeed == value) return;
-    compactFeed = value;
+  Future<void> setDarkMode(bool value) async {
+    if (darkMode == value) return;
+    darkMode = value;
     notifyListeners();
-    await _prefs?.setBool(_kCompactFeed, value);
+    await _prefs?.setBool(_kDarkMode, value);
   }
 
   Future<void> setNotificationsEnabled(bool value) async {

@@ -73,9 +73,9 @@ class CartButton extends StatelessWidget {
               decoration: BoxDecoration(
                 color: dark
                     ? Colors.white.withValues(alpha: .85)
-                    : Colors.white,
+                    : cardOf(context),
                 shape: BoxShape.circle,
-                border: Border.all(color: line),
+                border: Border.all(color: lineOf(context)),
               ),
               child: const SpotIcon(Glyph.bag, size: 24, accent: yellow),
             ),
@@ -123,9 +123,15 @@ class CartButton extends StatelessWidget {
 // ---------- Tab Market ----------
 
 class MarketTab extends StatefulWidget {
-  const MarketTab({super.key, required this.repo, this.onOpenProfile});
+  const MarketTab({
+    super.key,
+    required this.repo,
+    this.onOpenProfile,
+    this.refreshTick = 0,
+  });
   final SpotsRepository repo;
   final VoidCallback? onOpenProfile;
+  final int refreshTick;
   @override
   State<MarketTab> createState() => _MarketTabState();
 }
@@ -142,6 +148,14 @@ class _MarketTabState extends State<MarketTab> {
   void initState() {
     super.initState();
     load();
+  }
+
+  @override
+  void didUpdateWidget(covariant MarketTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) {
+      load();
+    }
   }
 
   @override
@@ -176,11 +190,11 @@ class _MarketTabState extends State<MarketTab> {
     controller: search,
     textInputAction: TextInputAction.search,
     onSubmitted: (_) => load(),
-    style: const TextStyle(fontWeight: FontWeight.w800),
-    decoration: const InputDecoration(
+    style: TextStyle(fontWeight: FontWeight.w800, color: inkOf(context)),
+    decoration: InputDecoration(
       hintText: 'Cari toko atau alamat',
-      fillColor: Colors.white,
-      prefixIcon: Padding(
+      fillColor: cardOf(context),
+      prefixIcon: const Padding(
         padding: EdgeInsets.all(13),
         child: SpotIcon(Glyph.search, size: 22, accent: yellow),
       ),
@@ -259,7 +273,10 @@ class _MarketTabState extends State<MarketTab> {
                             children: [
                               Expanded(
                                 child: Rise(
-                                  child: Text('Market', style: display(36)),
+                                  child: Text(
+                                    'Market',
+                                    style: display(36, color: inkOf(context)),
+                                  ),
                                 ),
                               ),
                               CartButton(repo: widget.repo),

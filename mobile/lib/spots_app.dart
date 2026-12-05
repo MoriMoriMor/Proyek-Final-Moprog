@@ -48,25 +48,32 @@ class _SpotsAppState extends State<SpotsApp> {
       : null;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Spots',
-    navigatorKey: rootNavigator,
-    debugShowCheckedModeBanner: false,
-    theme: spotsTheme(),
-    builder: (context, child) {
-      final media = MediaQuery.of(context);
-      return MediaQuery(
-        data: media.copyWith(
-          textScaler: media.textScaler.clamp(maxScaleFactor: 1.3),
-        ),
-        child: child!,
-      );
-    },
-    home: repo == null
-        ? SetupScreen(
-            onDemo: () => setState(() => repo = DemoSpotsRepository()),
-          )
-        : SpotsShell(repo: repo!),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppPreferences.instance,
+    builder: (context, _) => MaterialApp(
+      title: 'Spots',
+      navigatorKey: rootNavigator,
+      debugShowCheckedModeBanner: false,
+      theme: spotsTheme(),
+      darkTheme: spotsDarkTheme(),
+      themeMode: AppPreferences.instance.darkMode
+          ? ThemeMode.dark
+          : ThemeMode.light,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: media.textScaler.clamp(maxScaleFactor: 1.3),
+          ),
+          child: child!,
+        );
+      },
+      home: repo == null
+          ? SetupScreen(
+              onDemo: () => setState(() => repo = DemoSpotsRepository()),
+            )
+          : SpotsShell(repo: repo!),
+    ),
   );
 }
 
@@ -171,6 +178,7 @@ class _SpotsShellState extends State<SpotsShell> {
   StreamSubscription<void>? authSubscription;
   Timer? debounce;
   int request = 0;
+  int _navRefreshSeq = 0;
 
   @override
   void initState() {
@@ -357,7 +365,14 @@ class _SpotsShellState extends State<SpotsShell> {
   }
 
   void chooseTab(int index) {
-    if (index == tab) return;
+    if (index == tab) {
+      HapticFeedback.selectionClick();
+      setState(() => _navRefreshSeq++);
+      if (index == 0 || index == 1 || index == 2) {
+        refresh();
+      }
+      return;
+    }
     HapticFeedback.selectionClick();
     setState(() {
       tab = index;
@@ -474,7 +489,7 @@ class _SpotsShellState extends State<SpotsShell> {
         tab: tab,
         onTab: chooseTab,
         onCreate: create,
-        dark: tab == 3,
+        dark: tab == 3 || isDark(context),
       ),
     );
   }
@@ -493,6 +508,7 @@ class _SpotsShellState extends State<SpotsShell> {
     ),
     4 => MarketTab(
       repo: repo,
+      refreshTick: _navRefreshSeq,
       onOpenProfile: wide ? null : () => chooseTab(5),
     ),
     5 => _profile(wide),
@@ -711,21 +727,26 @@ class _SpotsShellState extends State<SpotsShell> {
                   height: 44,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: cardOf(context),
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: line),
+                    border: Border.all(color: lineOf(context)),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      SpotIcon(Glyph.search, size: 19, color: muted, accent: yellow),
-                      SizedBox(width: 10),
+                      SpotIcon(
+                        Glyph.search,
+                        size: 19,
+                        color: mutedOf(context),
+                        accent: yellow,
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Cari tempat atau teman…',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: muted,
+                            color: mutedOf(context),
                             fontWeight: FontWeight.w700,
                             fontSize: 13.5,
                           ),
@@ -849,7 +870,7 @@ class _SpotsShellState extends State<SpotsShell> {
                 alignment: Alignment.centerLeft,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('Jelajah', style: display(34)),
+                  child: Text('Jelajah', style: display(34, color: inkOf(context))),
                 ),
               ),
             ),
@@ -874,12 +895,12 @@ class _SpotsShellState extends State<SpotsShell> {
             debounce?.cancel();
             debounce = Timer(const Duration(milliseconds: 450), refresh);
           },
-          style: const TextStyle(fontWeight: FontWeight.w800),
+          style: TextStyle(fontWeight: FontWeight.w800, color: inkOf(context)),
           decoration: InputDecoration(
             hintText: exploreMode == 1
                 ? 'Cari nama atau @username'
                 : 'Cari tempat atau kota',
-            fillColor: Colors.white,
+            fillColor: cardOf(context),
             prefixIcon: const Padding(
               padding: EdgeInsets.all(13),
               child: SpotIcon(Glyph.search, size: 22, accent: yellow),
@@ -906,6 +927,7 @@ class _SpotsShellState extends State<SpotsShell> {
         const SizedBox(height: 10),
         FrostedSurface(
           radius: 18,
+          fill: cardOf(context),
           padding: const EdgeInsets.all(4),
           child: Row(
             children: [
@@ -1262,6 +1284,7 @@ class _SpotsShellState extends State<SpotsShell> {
       repo: repo,
       userId: me,
       embedded: true,
+      refreshTick: _navRefreshSeq,
       onCreate: create,
       onSignOut: () async {
         await repo.signOut();
@@ -1382,8 +1405,8 @@ class _MapTypeFilterButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activeCat = selected == null ? null : categoryOf(selected!);
-    final bg = activeCat?.color ?? Colors.white;
-    final fg = activeCat == null ? ink : foregroundOn(bg);
+    final bg = activeCat?.color ?? cardOf(context);
+    final fg = activeCat == null ? inkOf(context) : foregroundOn(bg);
     final badgeBg = activeCat == null ? mint : fg.withValues(alpha: .18);
     final badgeFg = activeCat == null ? Colors.white : fg;
 
@@ -1396,13 +1419,13 @@ class _MapTypeFilterButton extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: motionTime(context, motionQuick),
-          curve: motionCurve,
+          curve: easyEaseCurve,
           padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: activeCat == null ? line : fg.withValues(alpha: .28),
+              color: activeCat == null ? lineOf(context) : fg.withValues(alpha: .28),
               width: 1.4,
             ),
             boxShadow: surfaceShadow,
@@ -1475,21 +1498,24 @@ class _MapTypeDropdownList extends StatelessWidget {
     final items = [allCategory, ...spotCategories];
     return FrostedSurface(
       radius: 20,
-      fill: Colors.white,
+      fill: cardOf(context),
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 240, maxHeight: 310),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final cat in items)
-                _MapTypeDropdownItem(
-                  cat: cat,
-                  active: selected == cat.key,
-                  onTap: () => onPick(cat.key),
-                ),
-            ],
+        constraints: const BoxConstraints(maxWidth: 240, maxHeight: 340),
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final cat in items)
+                  _MapTypeDropdownItem(
+                    cat: cat,
+                    active: selected == cat.key,
+                    onTap: () => onPick(cat.key),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1509,7 +1535,7 @@ class _MapTypeDropdownItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = active ? foregroundOn(cat.color) : ink;
+    final fg = active ? foregroundOn(cat.color) : inkOf(context);
     return Semantics(
       selected: active,
       button: true,
@@ -1519,6 +1545,7 @@ class _MapTypeDropdownItem extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: motionTime(context, motionQuick),
+          curve: easyEaseCurve,
           margin: const EdgeInsets.symmetric(vertical: 2),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
@@ -1527,25 +1554,14 @@ class _MapTypeDropdownItem extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 26,
-                height: 26,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active
-                      ? fg.withValues(alpha: .18)
-                      : cat.color.withValues(alpha: .18),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: SpotIcon(
-                  cat.glyph,
-                  size: 15,
-                  color: active ? fg : edgeOf(cat.color),
-                  accent: cat.color,
-                  tint: false,
-                ),
+              SpotIcon(
+                cat.glyph,
+                size: 19,
+                color: active ? fg : edgeOf(cat.color),
+                accent: cat.color,
+                tint: !active,
               ),
-              const SizedBox(width: 9),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   cat.label,
@@ -1789,7 +1805,7 @@ class _SideRail extends StatelessWidget {
         width: 244,
         child: FrostedSurface(
           radius: 30,
-          fill: Colors.white,
+          fill: cardOf(context),
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
           shadows: [
             BoxShadow(
@@ -2093,7 +2109,7 @@ class _MiniCard extends StatelessWidget {
     onTap: onTap,
     child: FrostedSurface(
       radius: 26,
-      fill: Colors.white,
+      fill: cardOf(context),
       padding: const EdgeInsets.all(8),
       shadows: [
         BoxShadow(

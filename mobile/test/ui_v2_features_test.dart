@@ -9,6 +9,7 @@ import 'package:spots/reels.dart';
 import 'package:spots/settings_page.dart';
 import 'package:spots/spot_views.dart';
 import 'package:spots/spots_app.dart';
+import 'package:spots/ui/preferences.dart';
 import 'package:spots/ui/spot_icons.dart';
 import 'package:spots/ui/theme.dart';
 import 'package:spots/ui/widgets.dart';
@@ -44,6 +45,9 @@ void main() {
     await repo.signIn('admin@spots.id', 'admin123');
     expect(await repo.isAdmin(), isTrue);
 
+    await repo.signIn('admin@spots.app', 'admin123');
+    expect(await repo.isAdmin(), isTrue);
+
     final pending = await repo.pendingApplications();
     expect(pending, isNotEmpty);
     final target = pending.first;
@@ -70,6 +74,24 @@ void main() {
     expect(reply.parentId, parent.id);
     expect(reply.replyToUsername, parent.username);
     expect(reply.body, 'Siap meluncur pagi ini!');
+
+    // Like & unlike komentar.
+    await repo.setCommentLike(reply.id, true);
+    var afterLike = await repo.comments('d1');
+    expect(afterLike.first.liked, isTrue);
+    expect(afterLike.first.likes, 1);
+
+    await repo.setCommentLike(reply.id, false);
+    afterLike = await repo.comments('d1');
+    expect(afterLike.first.liked, isFalse);
+    expect(afterLike.first.likes, 0);
+
+    // Blokir pengguna dan kelola daftar blokir.
+    await repo.setBlocked('u-Rara', true);
+    final blocked = await repo.blockedUsers();
+    expect(blocked.any((u) => u.id == 'u-Rara'), isTrue);
+    await repo.setBlocked('u-Rara', false);
+    expect((await repo.blockedUsers()).any((u) => u.id == 'u-Rara'), isFalse);
   });
 
   testWidgets('nav bar slim hanya ikon, profil kanan atas, kategori expandable & filter peta', (
@@ -188,7 +210,7 @@ void main() {
     final spots = (await tester.runAsync(() => repo.feed(mode: 'popular')))!;
     final spot = spots.firstWhere((s) => s.id == 'd1');
 
-    // 1. SpotDetail: metrik 1 baris ('suka' & 'komentar' berada dalam 1 teks) dan tombol Balas.
+    // 1. SpotDetail: bebas kotak redundan 'suka'/'komentar', ada tombol Balas teks-saja & Suka komentar.
     await tester.pumpWidget(
       MaterialApp(
         theme: spotsTheme(),
@@ -208,12 +230,19 @@ void main() {
         .first;
     await tester.drag(verticalScroll, const Offset(0, -450));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining(' suka'), findsOneWidget);
-    expect(find.textContaining(' komentar'), findsOneWidget);
+    expect(find.textContaining(' suka'), findsNothing);
+    expect(find.textContaining(' komentar'), findsNothing);
 
     await tester.drag(verticalScroll, const Offset(0, -500));
     await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Obrolan'), findsOneWidget);
     expect(find.text('Balas'), findsWidgets);
+    expect(find.bySemanticsLabel('Suka komentar'), findsWidgets);
+    // Tidak ada lagi ikon reply di sebelah tulisan "Balas".
+    final replyGlyphs = tester
+        .widgetList<SpotIcon>(find.byType(SpotIcon))
+        .where((w) => w.glyph == Glyph.reply);
+    expect(replyGlyphs, isEmpty);
 
     // 2. PlacePage: tanpa badge ranking #1/#2 dan punya obrolan tempat.
     await tester.pumpWidget(
@@ -241,14 +270,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Obrolan tempat'), findsOneWidget);
 
-    // 3. ReelsView: tanpa tulisan "Reels", tanpa teks Simpan/Bagikan/Rute di ikon kanan.
+    // 3. ReelsView: tanpa tulisan "Reels", tanpa teks Simpan/Bagikan/Rute di ikon kanan, dan indikator reel terakhir.
     await tester.pumpWidget(
       MaterialApp(
         theme: spotsTheme(),
         home: MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
           child: ReelsView(
-            spots: spots,
+            spots: [spots.first],
             repo: repo,
             onChanged: () {},
             onOpenStore: (_) {},
@@ -261,8 +290,10 @@ void main() {
     expect(find.text('Simpan'), findsNothing);
     expect(find.text('Bagikan'), findsNothing);
     expect(find.text('Rute'), findsNothing);
+    expect(find.text('Sudah di reels paling akhir'), findsOneWidget);
 
-    // 4. SettingsPage renders cleanly.
+    // 4. SettingsPage renders Mode gelap & Daftar blokir when signed in.
+    await tester.runAsync(() => repo.signIn('rara@spots.local', 'rahasia1'));
     await tester.pumpWidget(
       MaterialApp(
         theme: spotsTheme(),
@@ -276,7 +307,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
     }
     expect(find.text('Pengaturan'), findsOneWidget);
+    expect(find.text('Mode gelap'), findsOneWidget);
+    expect(find.text('Mode ringkas'), findsNothing);
+    expect(find.text('Daftar blokir'), findsOneWidget);
     expect(find.text('Kurangi animasi'), findsOneWidget);
+
+    await tester.tap(find.text('Mode gelap'));
+    await tester.pump();
+    expect(AppPreferences.instance.darkMode, isTrue);
+    await AppPreferences.instance.setDarkMode(false);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 6));

@@ -20,6 +20,8 @@ class DemoSpotsRepository extends SpotsRepository {
   int _nextUserSeq = 1;
   final Map<String, String> _accounts = {
     'admin@spots.id': 'u-admin',
+    'admin@spots.app': 'u-admin',
+    'admin@mail.com': 'u-admin',
     'rara@spots.local': 'u-Rara',
     'bimo@spots.local': 'u-Bimo',
     'nadia@spots.local': 'u-Nadia',
@@ -33,6 +35,10 @@ class DemoSpotsRepository extends SpotsRepository {
   final _likes = <String>{'d3'};
   final _saves = <String>{'d2', 'd5'};
   final _ratings = <String, int>{};
+  final _commentLikes = <String, Set<String>>{
+    'c-d1-1': {'u-Bimo', 'u-Nadia'},
+    'c-d1-2': {'u-Rara'},
+  };
   final _comments = <String, List<SpotComment>>{
     'd1': [
       const SpotComment(
@@ -842,6 +848,7 @@ class DemoSpotsRepository extends SpotsRepository {
   }
 
   @override
+  @override
   Future<List<SpotComment>> comments(String postId) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final blocked = _user == null
@@ -849,8 +856,26 @@ class DemoSpotsRepository extends SpotsRepository {
         : (_demoBlocks[_user!] ?? const <String>{});
     return [
       for (final c in _comments[postId] ?? const <SpotComment>[])
-        if (!blocked.contains(c.userId)) c,
+        if (!blocked.contains(c.userId))
+          () {
+            final likers = _commentLikes[c.id] ?? const <String>{};
+            return c.copyWith(
+              likes: likers.length,
+              liked: _user != null && likers.contains(_user),
+            );
+          }(),
     ];
+  }
+
+  @override
+  Future<void> setCommentLike(String commentId, bool on) async {
+    if (_user == null) throw StateError('Masuk dulu untuk menyukai komentar.');
+    final set = _commentLikes.putIfAbsent(commentId, () => <String>{});
+    if (on) {
+      set.add(_user!);
+    } else {
+      set.remove(_user);
+    }
   }
 
   @override
@@ -1789,5 +1814,21 @@ class DemoSpotsRepository extends SpotsRepository {
     final me = _user;
     if (me == null || me == targetUserId) return false;
     return _demoBlocks[me]?.contains(targetUserId) ?? false;
+  }
+
+  @override
+  Future<List<UserProfile>> blockedUsers() async {
+    final me = _user;
+    if (me == null) return const <UserProfile>[];
+    final ids = _demoBlocks[me] ?? const <String>{};
+    return [
+      for (final id in ids)
+        _profiles[id] ??
+            UserProfile(
+              id: id,
+              displayName: id.replaceFirst('u-', ''),
+              username: '',
+            ),
+    ];
   }
 }

@@ -13,7 +13,8 @@ bool calm(BuildContext context) =>
 const motionQuick = Duration(milliseconds: 140);
 const motionPage = Duration(milliseconds: 280);
 const motionReveal = Duration(milliseconds: 380);
-const motionCurve = Cubic(.2, 0, 0, 1);
+const motionCurve = Curves.easeInOutCubic;
+const easyEaseCurve = Curves.easeInOutCubic;
 const activationKeys = <ShortcutActivator, Intent>{
   SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
   SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
@@ -104,7 +105,7 @@ class _ChunkyState extends State<Chunky> {
               : null,
           child: AnimatedContainer(
             duration: motionTime(context, motionQuick),
-            curve: Curves.easeOut,
+            curve: easyEaseCurve,
             width: widget.expand ? double.infinity : null,
             transform: Matrix4.translationValues(0, shift, 0),
             padding: widget.padding,
@@ -226,7 +227,12 @@ class _BouncyState extends State<Bouncy> {
           onTapDown: enabled ? (_) => setState(() => down = true) : null,
           onTapCancel: enabled ? () => setState(() => down = false) : null,
           onTapUp: enabled ? (_) => setState(() => down = false) : null,
-          onTap: widget.onTap,
+          onTap: enabled
+              ? () {
+                  HapticFeedback.selectionClick();
+                  widget.onTap?.call();
+                }
+              : null,
           onDoubleTap: widget.onDoubleTap,
           child: AnimatedScale(
             scale: calm(context)
@@ -237,14 +243,23 @@ class _BouncyState extends State<Bouncy> {
                 ? 1.015
                 : 1,
             duration: motionTime(context, down ? motionQuick : motionPage),
-            curve: down ? Curves.easeOut : motionCurve,
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: focused ? Border.all(color: blue, width: 2) : null,
+            curve: easyEaseCurve,
+            child: AnimatedOpacity(
+              opacity: calm(context)
+                  ? 1
+                  : down
+                  ? .78
+                  : 1,
+              duration: motionTime(context, motionQuick),
+              curve: easyEaseCurve,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: focused ? Border.all(color: blue, width: 2) : null,
+                ),
+                child: widget.child,
               ),
-              child: widget.child,
             ),
           ),
         ),

@@ -337,7 +337,7 @@ class _PlacePageState extends State<PlacePage> {
     final photoCount = mediaItems.where((m) => m.media.type == 'image').length;
     final videoCount = mediaItems.where((m) => m.media.type == 'video').length;
     return Scaffold(
-      backgroundColor: pale,
+      backgroundColor: bgOf(context),
       body: SpotsBackdrop(
         child: ScrollRevealShell(
           maxWidth: 680,
@@ -354,7 +354,7 @@ class _PlacePageState extends State<PlacePage> {
                   widget.from.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: title.copyWith(fontSize: 16),
+                  style: title.copyWith(fontSize: 16, color: inkOf(context)),
                 ),
               ),
             ],
@@ -499,14 +499,17 @@ class _PlacePageState extends State<PlacePage> {
                       Container(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: cardOf(context),
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: line, width: 1.5),
+                          border: Border.all(color: lineOf(context), width: 1.5),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text('Obrolan tempat', style: display(20)),
+                            Text(
+                              'Obrolan tempat',
+                              style: display(20, color: inkOf(context)),
+                            ),
                             const SizedBox(height: 10),
                             CommentsThread(
                               future: comments,
@@ -516,6 +519,7 @@ class _PlacePageState extends State<PlacePage> {
                                 commentFocus.requestFocus();
                               },
                               onDelete: removeComment,
+                              onBlocked: reload,
                             ),
                           ],
                         ),

@@ -147,6 +147,65 @@ class _ReelsViewState extends State<ReelsView> {
                       : const SizedBox.expand(key: ValueKey('selesai')),
                 ),
               ),
+              if (widget.spots.isNotEmpty &&
+                  current == widget.spots.length - 1)
+                Positioned(
+                  top: headerTop + 4,
+                  left: 16,
+                  right: 16,
+                  child: Center(
+                    child: Bouncy(
+                      onTap: () {
+                        if (!controller.hasClients) return;
+                        controller.animateToPage(
+                          0,
+                          duration: motionTime(context, motionPage),
+                          curve: easyEaseCurve,
+                        );
+                      },
+                      child: FrostedSurface(
+                        dark: true,
+                        radius: 99,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SpotIcon(
+                              Glyph.check,
+                              size: 14,
+                              color: mint,
+                              accent: sky,
+                              tint: false,
+                            ),
+                            const SizedBox(width: 6),
+                            const Text(
+                              'Sudah di reels paling akhir',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                              ),
+                            ),
+                            if (widget.spots.length > 1) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                'Ulang',
+                                style: TextStyle(
+                                  color: sky,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           );
           if (!theater) return stage;
@@ -572,6 +631,7 @@ class _ReelPageState extends State<ReelPage> with TickerProviderStateMixin {
                     onTap: () => showModalBottomSheet<void>(
                       context: context,
                       isScrollControlled: true,
+                      showDragHandle: false,
                       backgroundColor: Colors.transparent,
                       builder: (_) => _ReelCommentsSheet(
                         spot: spot,
@@ -936,6 +996,12 @@ class _ReelCommentsSheetState extends State<_ReelCommentsSheet> {
                       focusNode.requestFocus();
                     },
                     onDelete: removeComment,
+                    onBlocked: () {
+                      setState(
+                        () => comments = widget.repo.comments(widget.spot.id),
+                      );
+                      widget.onChanged();
+                    },
                   ),
                 ),
               ),

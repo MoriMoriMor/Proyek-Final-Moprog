@@ -51,6 +51,19 @@ const glassStrong = Colors.white;
 const glassBorder = line;
 const darkGlassFill = Color(0xFF18223D);
 const darkGlassBorder = Color(0xFF2B3960);
+const darkBg = Color(0xFF0E1529);
+const darkCard = Color(0xFF18223D);
+const darkMuted = Color(0xFFA0AECB);
+
+bool isDark(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+Color bgOf(BuildContext context) => isDark(context) ? darkBg : pale;
+Color cardOf(BuildContext context) => isDark(context) ? darkCard : Colors.white;
+Color inkOf(BuildContext context) => isDark(context) ? Colors.white : ink;
+Color mutedOf(BuildContext context) => isDark(context) ? darkMuted : muted;
+Color lineOf(BuildContext context) =>
+    isDark(context) ? darkGlassBorder : line;
 const surfaceShadow = [
   BoxShadow(color: Color(0x10192553), blurRadius: 28, offset: Offset(0, 10)),
   BoxShadow(color: Color(0x06192553), blurRadius: 6, offset: Offset(0, 2)),
@@ -254,6 +267,92 @@ ThemeData spotsTheme() {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: blue, width: 2),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+    ),
+  );
+}
+
+ThemeData spotsDarkTheme() {
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    fontFamily: fontBody,
+    scaffoldBackgroundColor: darkBg,
+    colorScheme: ColorScheme.fromSeed(
+      brightness: Brightness.dark,
+      seedColor: piko,
+      primary: piko,
+      secondary: coral,
+      surface: darkCard,
+    ),
+  );
+  return base.copyWith(
+    textTheme: base.textTheme.apply(
+      bodyColor: Colors.white,
+      displayColor: Colors.white,
+    ),
+    splashFactory: InkSparkle.splashFactory,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: darkBg,
+      foregroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+    ),
+    tooltipTheme: TooltipThemeData(
+      waitDuration: const Duration(milliseconds: 500),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      textStyle: const TextStyle(
+        fontFamily: fontBody,
+        color: ink,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF233158),
+      contentTextStyle: const TextStyle(
+        fontFamily: fontBody,
+        fontWeight: FontWeight.w800,
+        color: Colors.white,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: darkCard,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      dragHandleColor: darkGlassBorder,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      ),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(color: piko),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: darkCard,
+      hintStyle: const TextStyle(color: darkMuted, fontWeight: FontWeight.w600),
+      labelStyle: const TextStyle(color: darkMuted, fontWeight: FontWeight.w700),
+      floatingLabelStyle: const TextStyle(
+        color: sky,
+        fontWeight: FontWeight.w800,
+      ),
+      counterStyle: const TextStyle(color: darkMuted, fontSize: 11),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: darkGlassBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: darkGlassBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: piko, width: 2),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
     ),

@@ -31,8 +31,8 @@ class FrostedSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = fill ?? (dark ? darkGlassFill : Colors.white);
-    final rim = borderColor ?? (dark ? darkGlassBorder : line);
+    final bg = fill ?? (dark ? darkGlassFill : cardOf(context));
+    final rim = borderColor ?? (dark ? darkGlassBorder : lineOf(context));
     final r = BorderRadius.circular(radius);
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: r, boxShadow: shadows),
@@ -105,7 +105,7 @@ class _SpotsLogoLoaderState extends State<SpotsLogoLoader>
                   children: [
                     Text(
                       'spots',
-                      style: display(fontSize, color: ink, height: 1),
+                      style: display(fontSize, color: inkOf(context), height: 1),
                     ),
                     Padding(
                       padding: EdgeInsets.only(
@@ -314,7 +314,10 @@ class CategoryHint extends StatelessWidget {
           : Padding(
               key: ValueKey(hint),
               padding: const EdgeInsets.only(top: 8),
-              child: Text(hint, style: small.copyWith(fontSize: 12.5)),
+              child: Text(
+                hint,
+                style: small.copyWith(fontSize: 12.5, color: mutedOf(context)),
+              ),
             ),
     );
   }
@@ -407,7 +410,19 @@ class SpotsBackdrop extends StatelessWidget {
               curve: motionCurve,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: market ? marketGradient : discoveryGradient,
+                  gradient: isDark(context)
+                      ? const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            darkBg,
+                            Color(0xFF141D35),
+                            Color(0xFF0E1528),
+                          ],
+                        )
+                      : market
+                      ? marketGradient
+                      : discoveryGradient,
                 ),
               ),
               builder: (_, value, child) =>
@@ -530,9 +545,9 @@ class GlassButton extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: dark ? darkGlassFill : Colors.white,
+            color: dark ? darkGlassFill : cardOf(context),
             border: Border.all(
-              color: dark ? darkGlassBorder : line,
+              color: dark ? darkGlassBorder : lineOf(context),
               width: 1.2,
             ),
             boxShadow: surfaceShadow,
@@ -540,7 +555,7 @@ class GlassButton extends StatelessWidget {
           child: SpotIcon(
             glyph,
             size: 23,
-            color: dark ? Colors.white : ink,
+            color: dark ? Colors.white : inkOf(context),
             tint: false,
           ),
         ),
@@ -550,14 +565,14 @@ class GlassButton extends StatelessWidget {
 }
 
 class Pill extends StatelessWidget {
-  const Pill({super.key, required this.child, this.color = Colors.white});
+  const Pill({super.key, required this.child, this.color});
   final Widget child;
-  final Color color;
+  final Color? color;
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
     decoration: BoxDecoration(
-      color: color,
+      color: color ?? cardOf(context),
       borderRadius: BorderRadius.circular(40),
     ),
     child: DefaultTextStyle.merge(
@@ -638,7 +653,7 @@ class EmptyState extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: display(24, height: 1.1),
+            style: display(24, color: inkOf(context), height: 1.1),
           ),
           if (action != null) ...[
             const SizedBox(height: 22),
@@ -662,7 +677,11 @@ class SectionTitle extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: title.copyWith(fontSize: 22, letterSpacing: -.6),
+            style: title.copyWith(
+              fontSize: 22,
+              letterSpacing: -.6,
+              color: inkOf(context),
+            ),
           ),
         ),
         ?trailing,
@@ -781,9 +800,9 @@ class _SpotsAdaptiveLoaderState extends State<SpotsAdaptiveLoader> {
                 constraints: const BoxConstraints(maxWidth: 220),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(99),
-                  child: const LinearProgressIndicator(
+                  child: LinearProgressIndicator(
                     minHeight: 4,
-                    backgroundColor: line,
+                    backgroundColor: lineOf(context),
                     color: piko,
                   ),
                 ),
@@ -795,7 +814,7 @@ class _SpotsAdaptiveLoaderState extends State<SpotsAdaptiveLoader> {
                   _messages[_msgIndex],
                   key: ValueKey(_msgIndex),
                   textAlign: TextAlign.center,
-                  style: small.copyWith(fontSize: 12.5, color: muted),
+                  style: small.copyWith(fontSize: 12.5, color: mutedOf(context)),
                 ),
               ),
             ],
@@ -873,9 +892,9 @@ class _ExpandableTypeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = expanded ? foregroundOn(item.color) : ink;
-    final size = shrunk ? 30.0 : 38.0;
-    final iconSize = shrunk ? 15.0 : 19.0;
+    final fg = expanded ? foregroundOn(item.color) : inkOf(context);
+    final size = shrunk ? 38.0 : 44.0;
+    final iconSize = shrunk ? 20.0 : 23.0;
     return Semantics(
       selected: expanded,
       button: true,
@@ -887,20 +906,22 @@ class _ExpandableTypeChip extends StatelessWidget {
           scale: .94,
           child: AnimatedContainer(
             duration: motionTime(context, motionPage),
-            curve: motionCurve,
-            height: shrunk ? 32 : 38,
+            curve: easyEaseCurve,
+            height: shrunk ? 38 : 44,
             margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
             padding: expanded
-                ? const EdgeInsets.symmetric(horizontal: 12)
+                ? const EdgeInsets.symmetric(horizontal: 13)
                 : EdgeInsets.zero,
             constraints: BoxConstraints(minWidth: size),
             decoration: BoxDecoration(
-              color: expanded ? item.color : Colors.white,
+              color: expanded ? item.color : cardOf(context),
               borderRadius: BorderRadius.circular(99),
-              border: Border.all(
-                color: expanded ? item.color : line,
-                width: expanded ? 1.5 : 1.2,
-              ),
+              border: expanded
+                  ? Border.all(color: item.color, width: 1.4)
+                  : Border.all(
+                      color: lineOf(context).withValues(alpha: .45),
+                      width: .8,
+                    ),
               boxShadow: expanded ? surfaceShadow : null,
             ),
             child: Row(
@@ -917,7 +938,7 @@ class _ExpandableTypeChip extends StatelessWidget {
                 TweenAnimationBuilder<double>(
                   tween: Tween(end: expanded ? 1.0 : 0.0),
                   duration: motionTime(context, motionPage),
-                  curve: motionCurve,
+                  curve: easyEaseCurve,
                   builder: (_, v, child) => v <= 0.01
                       ? const SizedBox.shrink()
                       : ClipRect(
@@ -928,13 +949,13 @@ class _ExpandableTypeChip extends StatelessWidget {
                           ),
                         ),
                   child: Padding(
-                    padding: const EdgeInsets.only(left: 6),
+                    padding: const EdgeInsets.only(left: 7),
                     child: Text(
                       item.label,
                       maxLines: 1,
                       style: TextStyle(
                         fontWeight: FontWeight.w900,
-                        fontSize: 13,
+                        fontSize: 13.5,
                         color: fg,
                       ),
                     ),
@@ -1000,9 +1021,9 @@ class _ScrollRevealShellState extends State<ScrollRevealShell> {
           child: widget.child,
         ),
         Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
+          top: top + 8,
+          left: 12,
+          right: 12,
           child: Visibility(
             visible: _revealed,
             maintainState: false,
@@ -1014,24 +1035,37 @@ class _ScrollRevealShellState extends State<ScrollRevealShell> {
                   excluding: !_revealed,
                   child: AnimatedSlide(
                     duration: motionTime(context, motionQuick),
-                    curve: motionCurve,
-                    offset: _revealed ? Offset.zero : const Offset(0, -1.1),
+                    curve: easyEaseCurve,
+                    offset: _revealed ? Offset.zero : const Offset(0, -1.2),
                     child: AnimatedOpacity(
                       duration: motionTime(context, motionQuick),
+                      curve: easyEaseCurve,
                       opacity: _revealed ? 1 : 0,
-                      child: Container(
-                        padding: EdgeInsets.fromLTRB(12, top + 6, 12, 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .96),
-                          border: const Border(
-                            bottom: BorderSide(color: line),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: widget.maxWidth,
                           ),
-                          boxShadow: surfaceShadow,
-                        ),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: widget.maxWidth,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                            decoration: BoxDecoration(
+                              color: cardOf(context).withValues(
+                                alpha: isDark(context) ? .94 : .96,
+                              ),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: lineOf(context).withValues(alpha: .85),
+                                width: 1.1,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: isDark(context) ? .36 : .12,
+                                  ),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
                             ),
                             child: widget.header,
                           ),

@@ -175,24 +175,91 @@ class SpotsRepository {
   }
 
   Future<List<SpotComment>> comments(String postId) async {
+    List<dynamic> rows;
     try {
-      final rows = await client
+      rows = await client
           .from('comments')
           .select(
             'id,body,user_id,parent_id,profiles(display_name,username,avatar_path)',
           )
           .eq('post_id', postId)
           .order('created_at', ascending: false)
-          .limit(50);
-      return rows.map(SpotComment.fromJson).toList();
+          .limit(80);
     } catch (_) {
-      final rows = await client
+      rows = await client
           .from('comments')
           .select('id,body,user_id,profiles(display_name,username,avatar_path)')
           .eq('post_id', postId)
           .order('created_at', ascending: false)
-          .limit(50);
-      return rows.map(SpotComment.fromJson).toList();
+          .limit(80);
+    }
+
+    final me = userId;
+    final blockedIds = <String>{};
+    if (me != null) {
+      try {
+        final blockRows = await client
+            .from('user_blocks')
+            .select('blocked_id')
+            .eq('blocker_id', me);
+        for (final r in blockRows) {
+          final id = r['blocked_id']?.toString() ?? '';
+          if (id.isNotEmpty) blockedIds.add(id);
+        }
+      } catch (_) {}
+    }
+
+    final commentIds = <String>[
+      for (final r in rows)
+        if ((r as Map)['id'] != null) r['id'].toString(),
+    ];
+    final likeCounts = <String, int>{};
+    final myLiked = <String>{};
+    if (commentIds.isNotEmpty) {
+      try {
+        final likeRows = await client
+            .from('comment_likes')
+            .select('comment_id,user_id')
+            .inFilter('comment_id', commentIds);
+        for (final r in likeRows) {
+          final cid = r['comment_id']?.toString() ?? '';
+          final uid = r['user_id']?.toString() ?? '';
+          if (cid.isEmpty) continue;
+          likeCounts[cid] = (likeCounts[cid] ?? 0) + 1;
+          if (me != null && uid == me) myLiked.add(cid);
+        }
+      } catch (_) {}
+    }
+
+    return [
+      for (final raw in rows)
+        if (!blockedIds.contains((raw as Map)['user_id']?.toString() ?? ''))
+          () {
+            final base = SpotComment.fromJson(
+              Map<String, dynamic>.from(raw),
+            );
+            return base.copyWith(
+              likes: likeCounts[base.id] ?? 0,
+              liked: myLiked.contains(base.id),
+            );
+          }(),
+    ];
+  }
+
+  Future<void> setCommentLike(String commentId, bool on) async {
+    final me = userId;
+    if (me == null) throw StateError('Masuk dulu untuk menyukai komentar.');
+    if (on) {
+      await client.from('comment_likes').upsert({
+        'user_id': me,
+        'comment_id': commentId,
+      });
+    } else {
+      await client
+          .from('comment_likes')
+          .delete()
+          .eq('user_id', me)
+          .eq('comment_id', commentId);
     }
   }
 
@@ -1019,5 +1086,32 @@ class SpotsRepository {
         .eq('blocked_id', targetUserId)
         .maybeSingle();
     return row != null;
+  }
+
+  Future<List<UserProfile>> blockedUsers() async {
+    final me = userId;
+    if (me == null) return const <UserProfile>[];
+    final blockRows = await client
+        .from('user_blocks')
+        .select('blocked_id')
+        .eq('blocker_id', me);
+    final ids = <String>[
+      for (final r in blockRows)
+        if (r['blocked_id'] != null) r['blocked_id'].toString(),
+    ];
+    if (ids.isEmpty) return const <UserProfile>[];
+    final profiles = await client
+        .from('profiles')
+        .select('id,display_name,username,avatar_path')
+        .inFilter('id', ids);
+    return [
+      for (final p in profiles)
+        UserProfile(
+          id: p['id']?.toString() ?? '',
+          displayName: (p['display_name'] as String?) ?? 'Pengguna',
+          username: (p['username'] as String?) ?? '',
+          avatarPath: p['avatar_path'] as String?,
+        ),
+    ];
   }
 }

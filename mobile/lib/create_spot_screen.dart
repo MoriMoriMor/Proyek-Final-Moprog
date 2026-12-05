@@ -47,7 +47,7 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
   /// "Tempat baru", supaya dokumentasi masuk ke tempat yang benar.
   List<Place> places = [];
   String? placeId;
-  bool newPlace = false;
+  bool newPlace = true;
   Timer? _placeDebounce;
 
   @override
@@ -310,38 +310,37 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
   }
 
   Widget _placePicker() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('Tempat ini sudah ada?', style: display(20)),
-      const SizedBox(height: 2),
-      const Text(
-        'Pilih kalau kamu di tempat yang sama, supaya fotomu masuk ke '
-        'dokumentasinya. Beda tempat? Pilih "Tempat baru".',
-        style: small,
+      Text(
+        'Tempat ini sudah ada?',
+        style: display(15, color: inkOf(context)),
       ),
-      const SizedBox(height: 10),
-      for (final place in places)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: _PlaceOption(
-            place: place,
-            repo: widget.repo,
-            selected: placeId == place.id,
-            onTap: () => choosePlace(place),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _PlaceChoicePill(
+            label: 'Tempat baru',
+            selected: newPlace,
+            onTap: () => choosePlace(null),
           ),
-        ),
-      _PlaceOption(
-        place: null,
-        repo: widget.repo,
-        selected: newPlace,
-        onTap: () => choosePlace(null),
+          for (final place in places.take(4))
+            _PlaceChoicePill(
+              label:
+                  '${place.name} · ${place.distanceM < 1000 ? '${place.distanceM.round()} m' : '${(place.distanceM / 1000).toStringAsFixed(1)} km'}',
+              selected: placeId == place.id,
+              onTap: () => choosePlace(place),
+            ),
+        ],
       ),
     ],
   );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: cardOf(context),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -357,14 +356,22 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
                     onTap: () => Navigator.maybePop(context),
                   ),
                   const Spacer(),
-                  Text('${files.length}/5', style: small),
+                  Text(
+                    '${files.length}/5',
+                    style: small.copyWith(color: mutedOf(context)),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Expanded(child: Text('Spot\nbaru!', style: display(40))),
+                  Expanded(
+                    child: Text(
+                      'Spot\nbaru!',
+                      style: display(40, color: inkOf(context)),
+                    ),
+                  ),
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
                     transitionBuilder: (child, a) =>
@@ -838,103 +845,47 @@ class _CelebrateState extends State<_Celebrate> {
   );
 }
 
-/// Satu pilihan tempat: tempat terdaftar di dekat pin, atau "Tempat baru".
-class _PlaceOption extends StatelessWidget {
-  const _PlaceOption({
-    required this.place,
-    required this.repo,
+class _PlaceChoicePill extends StatelessWidget {
+  const _PlaceChoicePill({
+    required this.label,
     required this.selected,
     required this.onTap,
   });
-  final Place? place;
-  final SpotsRepository repo;
+  final String label;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final p = place;
-    final meters = p == null ? 0 : p.distanceM.round();
+    final bg = selected ? piko : cardOf(context);
+    final fg = selected ? Colors.white : inkOf(context);
     return Semantics(
       button: true,
       selected: selected,
       child: Bouncy(
         onTap: onTap,
-        scale: .97,
+        scale: .96,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(8),
+          duration: motionTime(context, motionQuick),
+          curve: easyEaseCurve,
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFEDF1FF) : Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: selected ? piko : line, width: 2.4),
+            color: bg,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(
+              color: selected ? piko : lineOf(context),
+              width: 1.3,
+            ),
           ),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox.square(
-                  dimension: 56,
-                  child: p == null || p.cover == null
-                      ? ColoredBox(
-                          color: pale,
-                          child: Center(
-                            child: SpotIcon(
-                              p == null
-                                  ? Glyph.plus
-                                  : categoryOf(p.category).glyph,
-                              size: 26,
-                              accent: yellow,
-                            ),
-                          ),
-                        )
-                      : AbsorbPointer(
-                          child: SpotGallery(
-                            media: [SpotMedia(path: p.cover!, type: 'image')],
-                            repo: repo,
-                            height: 56,
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      p == null ? 'Tempat baru' : p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: title.copyWith(fontSize: 15),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      p == null
-                          ? 'Belum ada di Spots, jadi yang pertama'
-                          : '${meters < 1000 ? '$meters m' : '${(meters / 1000).toStringAsFixed(1)} km'}'
-                                ' · ${p.posts} dokumentasi · ${p.people} orang',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: small.copyWith(fontSize: 12.5),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                child: selected
-                    ? const SpotIcon(
-                        Glyph.check,
-                        key: ValueKey('on'),
-                        size: 22,
-                        color: piko,
-                        accent: yellow,
-                      )
-                    : const SizedBox(key: ValueKey('off'), width: 22),
-              ),
-            ],
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+              color: fg,
+            ),
           ),
         ),
       ),
