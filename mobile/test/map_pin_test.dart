@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spots/demo_repository.dart';
 import 'package:spots/spot.dart';
+import 'package:spots/spots_app.dart';
 import 'package:spots/ui/earth_globe.dart';
 import 'package:spots/ui/map_pin.dart';
 import 'package:spots/ui/theme.dart';
@@ -291,15 +294,17 @@ void main() {
         ),
     ];
 
-    const minW = 62.0;
-    const minH = 64.0;
     for (final zoom in [6.0, 11.0, 14.0, 17.0]) {
+      final isBundleZoom = zoom < kMapBundleMaxZoom;
+      final minW = isBundleZoom ? 78.0 : 62.0;
+      final minH = isBundleZoom ? 78.0 : 64.0;
       final layout = computeMapPinLayout(
         spots: spots,
+        zoom: zoom,
         project: (p) => mercatorProject(p, zoom),
         unproject: (px) => mercatorUnproject(px, zoom),
-        minWidthPx: minW,
-        minHeightPx: minH,
+        minWidthPx: 62.0,
+        minHeightPx: 64.0,
       );
 
       final groupedPlaces = layout.items.fold<int>(
@@ -308,6 +313,9 @@ void main() {
       );
       expect(groupedPlaces, spots.length);
       expect(layout.items.length, lessThan(spots.length));
+      if (!isBundleZoom) {
+        expect(layout.items.every((item) => !item.isBundle), isTrue);
+      }
 
       for (var a = 0; a < layout.items.length; a++) {
         final pa = mercatorProject(layout.items[a].anchor, zoom);
@@ -319,6 +327,61 @@ void main() {
         }
       }
     }
+  });
+
+  test('bundle kecamatan aktif saat zoom out dan hilang saat zoom in', () {
+    final spots = [
+      // Kecamatan A (Surabaya pusat/Genteng) - 2 tempat
+      _spot(
+        id: 'a1',
+        title: 'Rawon A',
+        lat: -7.2614,
+        lng: 112.7386,
+        placeId: 'pa1',
+      ),
+      _spot(
+        id: 'a2',
+        title: 'Sate A',
+        lat: -7.2585,
+        lng: 112.7471,
+        placeId: 'pa2',
+      ),
+      // Kecamatan B (~6 km di timur / Sukolilo) - 2 tempat
+      _spot(
+        id: 'b1',
+        title: 'Kopi B',
+        lat: -7.2890,
+        lng: 112.7950,
+        placeId: 'pb1',
+      ),
+      _spot(
+        id: 'b2',
+        title: 'Kantin B',
+        lat: -7.2820,
+        lng: 112.7960,
+        placeId: 'pb2',
+      ),
+    ];
+
+    // Zoom out (< 13.0): terbentuk 2 bundle kecamatan (masing-masing 2 tempat).
+    final zoomedOut = computeMapPinLayout(
+      spots: spots,
+      zoom: 11.5,
+      project: (p) => mercatorProject(p, 11.5),
+      unproject: (px) => mercatorUnproject(px, 11.5),
+    );
+    expect(zoomedOut.items.length, 2);
+    expect(zoomedOut.items.every((e) => e.isBundle && e.placeCount == 2), isTrue);
+
+    // Zoom in (>= 13.0): tidak lagi bundle, menampilkan 4 lokasi masing-masing.
+    final zoomedIn = computeMapPinLayout(
+      spots: spots,
+      zoom: 14.5,
+      project: (p) => mercatorProject(p, 14.5),
+      unproject: (px) => mercatorUnproject(px, 14.5),
+    );
+    expect(zoomedIn.items.length, 4);
+    expect(zoomedIn.items.every((e) => !e.isBundle && !e.isCluster), isTrue);
   });
 
   test('tempat berdempetan diurai (spiderfy) tanpa saling menimpa', () {
@@ -441,7 +504,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('5'), findsOneWidget);
-    expect(find.text('Spot 0'), findsNothing);
+    // Saat berdekatan di mode lokasi, tetap menampilkan 1 ikon lokasi utama + badge '5'.
+    expect(find.text('Spot 0'), findsOneWidget);
+    expect(find.text('Spot 4'), findsNothing);
 
     await tester.tap(find.text('5'));
     await tester.pumpAndSettle();
@@ -454,6 +519,107 @@ void main() {
     expect(pickedId, 'c-2');
 
     map.dispose();
+  });
+
+  testWidgets('bundle kecamatan beranimasi di zoom out dan terbuka saat diketuk', (
+    tester,
+  ) async {
+    final spots = [
+      _spot(
+        id: 'b-1',
+        title: 'Warung 1',
+        lat: -7.2600,
+        lng: 112.7400,
+        placeId: 'bp-1',
+      ),
+      _spot(
+        id: 'b-2',
+        title: 'Warung 2',
+        lat: -7.2660,
+        lng: 112.7460,
+        placeId: 'bp-2',
+      ),
+    ];
+    final map = MapController();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: spotsTheme(),
+        home: Scaffold(
+          body: FlutterMap(
+            mapController: map,
+            options: const MapOptions(
+              initialCenter: LatLng(-7.2630, 112.7430),
+              initialZoom: 11.5,
+            ),
+            children: [
+              SpotsClusterPinsLayer(
+                spots: spots,
+                mapController: map,
+                onSelectGroup: (_, _) {},
+                singleBuilder: (_, _, s, _) => Text(s.title),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    // Verifikasi widget animasi bundle berjalan mulus tanpa error.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('area'), findsOneWidget);
+
+    await tester.tap(find.text('2'));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(map.camera.zoom, greaterThanOrEqualTo(kMapBundleMaxZoom));
+    expect(find.text('area'), findsNothing);
+    expect(find.text('Warung 1'), findsOneWidget);
+    expect(find.text('Warung 2'), findsOneWidget);
+
+    map.dispose();
+  });
+
+  testWidgets('peta utama tidak memaksa memilih lokasi di awal', (tester) async {
+    SharedPreferences.setMockInitialValues({'onboarded': true});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    final repo = DemoSpotsRepository();
+    await tester.runAsync(() => repo.signIn('mira@mail.com', 'rahasia1'));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: spotsTheme(),
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: SpotsShell(repo: repo),
+        ),
+      ),
+    );
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    var petaFinder = find.text('Peta');
+    if (petaFinder.evaluate().isEmpty) petaFinder = find.byTooltip('Peta');
+    if (petaFinder.evaluate().isEmpty) {
+      petaFinder = find.bySemanticsLabel('Peta');
+    }
+    await tester.tap(petaFinder.hitTestable().first);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    // Sebelum user mengetuk pin apa pun, tidak ada kartu spot yang dipaksa terbuka.
+    expect(find.bySemanticsLabel('Lokasiku'), findsOneWidget);
+    expect(find.bySemanticsLabel('Tutup pilihan spot'), findsNothing);
+    expect(find.text('Rute'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('cluster sangat padat (>10 tempat) membuka sheet daftar spot', (

@@ -905,13 +905,14 @@ class SpotsMapLabelsLayer extends StatelessWidget {
     this.activeScale = 1.14,
     this.topInset = 8,
     this.bottomInset = 24,
+    this.bundleMaxZoom = kMapBundleMaxZoom,
   });
 
   final List<Spot> spots;
   final int focusedIndex;
   final String? expandedSpotId;
   final LatLng? userPoint;
-  final double pinSize, activeScale, topInset, bottomInset;
+  final double pinSize, activeScale, topInset, bottomInset, bundleMaxZoom;
 
   @override
   Widget build(BuildContext context) {
@@ -937,6 +938,7 @@ class SpotsMapLabelsLayer extends StatelessWidget {
           activeScale: activeScale,
           topInset: topInset,
           bottomInset: bottomInset,
+          bundleMaxZoom: bundleMaxZoom,
         ),
       ),
     );
@@ -954,6 +956,7 @@ class _SpotsMapLabelsPainter extends CustomPainter {
     required this.activeScale,
     required this.topInset,
     required this.bottomInset,
+    required this.bundleMaxZoom,
   });
 
   final MapCamera camera;
@@ -961,7 +964,7 @@ class _SpotsMapLabelsPainter extends CustomPainter {
   final int focusedIndex;
   final String? expandedSpotId;
   final LatLng? userPoint;
-  final double pinSize, activeScale, topInset, bottomInset;
+  final double pinSize, activeScale, topInset, bottomInset, bundleMaxZoom;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -976,6 +979,8 @@ class _SpotsMapLabelsPainter extends CustomPainter {
     final viewport = Offset.zero & size;
     final layout = computeMapPinLayout(
       spots: spots,
+      zoom: camera.zoom,
+      bundleMaxZoom: bundleMaxZoom,
       project: (p) => camera.projectAtZoom(p, camera.zoom),
       unproject: (px) => camera.unprojectAtZoom(px, camera.zoom),
       minWidthPx: SpotsMapPin.markerWidth(pinSize) + 8.0,
@@ -1004,33 +1009,49 @@ class _SpotsMapLabelsPainter extends CustomPainter {
         if (!item.isActive(focusedIndex)) item,
     ];
 
-    final clusterR = _clusterBadgeDiameter(pinSize) * .5 + 2.0;
+    final bundleR = _bundleVisualDiameter(pinSize) * .5 + 4.0;
     final projected = <(SpotsClusterItem item, Offset pos, Rect rect)>[];
     for (final item in orderedItems) {
       final pos = camera.latLngToScreenOffset(item.anchor);
       final active = item.isActive(focusedIndex);
-      final rect = item.isCluster
-          ? Rect.fromCircle(center: pos, radius: clusterR)
+      final rect = item.isBundle
+          ? Rect.fromCircle(center: pos, radius: bundleR)
           : chibiPinBounds(
               tipAnchor: pos,
               size: pinSize * (active ? activeScale : 1.0),
             );
       if (!viewport.inflate(48).overlaps(rect)) continue;
       obstacles.add(rect);
+      if (item.isCluster && !item.isBundle) {
+        // Sisihkan ruang lencana angka di kanan atas pin agar tidak tertutup label.
+        obstacles.add(
+          Rect.fromLTWH(rect.right - 10, rect.top - 6, 22, 22),
+        );
+      }
       projected.add((item, pos, rect));
     }
 
     final requests = <PinLabelRequest>[];
     for (final (item, pos, rect) in projected) {
-      if (item.isCluster) continue;
-      final rep = item.primaryGroup.representative(spots, focusedIndex);
+      final rep = item.representative;
       final cat = categoryOf(rep.category);
+      final String labelText;
+      if (item.isBundle) {
+        final area = bundleAreaLabel([
+          for (final g in item.groups) spots[g.indices.first],
+        ]);
+        labelText = area.isEmpty ? '${item.placeCount} tempat' : area;
+      } else if (item.isCluster) {
+        labelText = '${formatPlaceLabel(rep.title)} (+${item.placeCount - 1})';
+      } else {
+        labelText = rep.title;
+      }
       requests.add(
         PinLabelRequest(
           tipAnchor: pos,
           pinRect: rect,
-          color: cat.color,
-          label: rep.title,
+          color: item.isBundle ? piko : cat.color,
+          label: labelText,
           active: item.isActive(focusedIndex),
         ),
       );
@@ -1053,20 +1074,54 @@ class _SpotsMapLabelsPainter extends CustomPainter {
       old.userPoint != userPoint ||
       old.pinSize != pinSize ||
       old.topInset != topInset ||
-      old.bottomInset != bottomInset;
+      old.bottomInset != bottomInset ||
+      old.bundleMaxZoom != bundleMaxZoom;
 }
 
-double _clusterBadgeDiameter(double pinSize) =>
-    math.max(44.0, math.min(SpotsMapPin.markerWidth(pinSize), 52.0));
+/// Batas zoom: di bawah nilai ini peta menampilkan bundle per kecamatan/area,
+/// sedangkan di atas atau sama dengan nilai ini menampilkan pin lokasi.
+const kMapBundleMaxZoom = 13.0;
 
-/// Satu elemen tata letak peta setelah pengelompokan tempat dan anti-tumpuk layar:
-/// berisi 1 tempat (`isCluster == false`) atau beberapa tempat berdekatan.
+double _bundleVisualDiameter(double pinSize) =>
+    math.max(54.0, math.min(SpotsMapPin.markerWidth(pinSize) + 8.0, 62.0));
+
+/// Nama area ringkas untuk satu bundle kecamatan/kota.
+String bundleAreaLabel(List<Spot> places) {
+  final cities = <String>{};
+  for (final s in places) {
+    final c = formatPlaceLabel(s.city);
+    if (c.isNotEmpty) cities.add(c);
+  }
+  if (cities.isEmpty) return '';
+  if (cities.length == 1) return cities.first;
+  return '${cities.first} +${cities.length - 1}';
+}
+
+String _districtBucketKey(Spot s, double zoom) {
+  // Skala sel geografis kira-kira setara kecamatan (~3.3 km) saat zoom 10.5-12.9,
+  // dan melebar di zoom kota/pulau.
+  final step = zoom >= 10.5
+      ? 0.032
+      : zoom >= 8.5
+      ? 0.12
+      : 0.45;
+  final latCell = (s.lat / step).floor();
+  final lngCell = (s.lng / step).floor();
+  final cityKey = zoom >= 10.5 ? normalizePlaceKey(s.city) : '';
+  return '$cityKey|$latCell|$lngCell';
+}
+
+/// Satu elemen tata letak peta setelah pengelompokan kecamatan atau lokasi:
+/// - `isBundle == true` saat zoom jauh untuk kelompok per kecamatan/area
+/// - `isCluster == true && isBundle == false` saat zoom dekat tetapi >1 tempat sangat berdekatan (1 ikon + badge angka)
+/// - `isCluster == false` untuk 1 pin lokasi tunggal
 class SpotsClusterItem {
   const SpotsClusterItem({
     required this.groups,
     required this.representative,
     required this.anchor,
     required this.center,
+    this.isBundle = false,
     this.isSpiderfied = false,
   });
 
@@ -1074,6 +1129,7 @@ class SpotsClusterItem {
   final Spot representative;
   final LatLng anchor;
   final LatLng center;
+  final bool isBundle;
   final bool isSpiderfied;
 
   bool get isCluster => groups.length > 1;
@@ -1131,6 +1187,8 @@ SpotsPinLayout computeMapPinLayout({
   required List<Spot> spots,
   required Offset Function(LatLng point) project,
   required LatLng Function(Offset pixel) unproject,
+  double zoom = 14.0,
+  double bundleMaxZoom = kMapBundleMaxZoom,
   double minWidthPx = 62.0,
   double minHeightPx = 64.0,
   int focusedIndex = -1,
@@ -1144,44 +1202,64 @@ SpotsPinLayout computeMapPinLayout({
     return const SpotsPinLayout(items: [], spiderLines: []);
   }
 
-  final grid = <(int, int), List<_PinClusterAcc>>{};
+  final isBundleZoom = zoom < bundleMaxZoom;
+  final spacingW = isBundleZoom ? math.max(minWidthPx, 78.0) : minWidthPx;
+  final spacingH = isBundleZoom ? math.max(minHeightPx, 78.0) : minHeightPx;
+
   final clusters = <_PinClusterAcc>[];
+  if (isBundleZoom) {
+    final byDistrict = <String, _PinClusterAcc>{};
+    for (final group in placeGroups) {
+      final rep = group.representative(spots, focusedIndex);
+      final pt = project(LatLng(rep.lat, rep.lng));
+      final key = _districtBucketKey(rep, zoom);
+      final existing = byDistrict[key];
+      if (existing != null) {
+        existing.add(group, rep, pt);
+      } else {
+        final created = _PinClusterAcc(group: group, rep: rep, pixel: pt);
+        byDistrict[key] = created;
+        clusters.add(created);
+      }
+    }
+  } else {
+    final grid = <(int, int), List<_PinClusterAcc>>{};
+    for (final group in placeGroups) {
+      final rep = group.representative(spots, focusedIndex);
+      final pt = project(LatLng(rep.lat, rep.lng));
+      final gx = (pt.dx / spacingW).floor();
+      final gy = (pt.dy / spacingH).floor();
 
-  for (final group in placeGroups) {
-    final rep = group.representative(spots, focusedIndex);
-    final pt = project(LatLng(rep.lat, rep.lng));
-    final gx = (pt.dx / minWidthPx).floor();
-    final gy = (pt.dy / minHeightPx).floor();
-
-    _PinClusterAcc? hit;
-    var bestD2 = double.infinity;
-    for (var dx = -1; dx <= 1; dx++) {
-      for (var dy = -1; dy <= 1; dy++) {
-        final bucket = grid[(gx + dx, gy + dy)];
-        if (bucket == null) continue;
-        for (final acc in bucket) {
-          if (!_boxesOverlap(pt, acc.seedPx, minWidthPx, minHeightPx)) {
-            continue;
-          }
-          final d2 = (pt - acc.seedPx).distanceSquared;
-          if (d2 < bestD2) {
-            bestD2 = d2;
-            hit = acc;
+      _PinClusterAcc? hit;
+      var bestD2 = double.infinity;
+      for (var dx = -1; dx <= 1; dx++) {
+        for (var dy = -1; dy <= 1; dy++) {
+          final bucket = grid[(gx + dx, gy + dy)];
+          if (bucket == null) continue;
+          for (final acc in bucket) {
+            if (!_boxesOverlap(pt, acc.seedPx, spacingW, spacingH)) {
+              continue;
+            }
+            final d2 = (pt - acc.seedPx).distanceSquared;
+            if (d2 < bestD2) {
+              bestD2 = d2;
+              hit = acc;
+            }
           }
         }
       }
-    }
 
-    if (hit != null) {
-      hit.add(group, rep, pt);
-    } else {
-      final created = _PinClusterAcc(group: group, rep: rep, pixel: pt);
-      clusters.add(created);
-      grid.putIfAbsent((gx, gy), () => []).add(created);
+      if (hit != null) {
+        hit.add(group, rep, pt);
+      } else {
+        final created = _PinClusterAcc(group: group, rep: rep, pixel: pt);
+        clusters.add(created);
+        grid.putIfAbsent((gx, gy), () => []).add(created);
+      }
     }
   }
 
-  // Pass lanjutan berdasar centroid agar tidak ada dua cluster yang bersinggungan.
+  // Pass lanjutan berdasar centroid agar tidak ada dua pin/bundle yang bersinggungan.
   var current = clusters;
   for (var pass = 0; pass < 4; pass++) {
     final nextGrid = <(int, int), List<_PinClusterAcc>>{};
@@ -1190,8 +1268,8 @@ SpotsPinLayout computeMapPinLayout({
 
     for (final g in current) {
       final c = g.centroid;
-      final gx = (c.dx / minWidthPx).floor();
-      final gy = (c.dy / minHeightPx).floor();
+      final gx = (c.dx / spacingW).floor();
+      final gy = (c.dy / spacingH).floor();
 
       _PinClusterAcc? hit;
       var bestD2 = double.infinity;
@@ -1201,7 +1279,7 @@ SpotsPinLayout computeMapPinLayout({
           if (bucket == null) continue;
           for (final h in bucket) {
             final hc = h.centroid;
-            if (!_boxesOverlap(c, hc, minWidthPx, minHeightPx)) continue;
+            if (!_boxesOverlap(c, hc, spacingW, spacingH)) continue;
             final d2 = (c - hc).distanceSquared;
             if (d2 < bestD2) {
               bestD2 = d2;
@@ -1227,7 +1305,8 @@ SpotsPinLayout computeMapPinLayout({
   _PinClusterAcc? toSpiderfy;
   final nonExpandedCentroids = <Offset>[];
   for (final g in current) {
-    if (expandedSpotId != null &&
+    if (!isBundleZoom &&
+        expandedSpotId != null &&
         g.count > 1 &&
         g.count <= maxSpiderfyCount &&
         g.reps.any((r) => r.id == expandedSpotId)) {
@@ -1259,8 +1338,8 @@ SpotsPinLayout computeMapPinLayout({
         centerPx,
         g.count,
         nonExpandedCentroids,
-        minWidthPx + 1.0,
-        minHeightPx + 1.0,
+        spacingW + 1.0,
+        spacingH + 1.0,
       );
       for (var j = 0; j < g.count; j++) {
         final pinPx = offsets[j];
@@ -1299,6 +1378,7 @@ SpotsPinLayout computeMapPinLayout({
         representative: rep,
         anchor: pos,
         center: pos,
+        isBundle: isBundleZoom && g.count > 1,
       ),
     );
   }
@@ -1410,6 +1490,7 @@ class SpotsClusterPinsLayer extends StatelessWidget {
     this.focusedIndex = -1,
     this.expandedSpotId,
     this.onExpandedChanged,
+    this.bundleMaxZoom = kMapBundleMaxZoom,
     this.maxZoom = 17.5,
     this.maxSpiderfyCount = 10,
   });
@@ -1428,6 +1509,7 @@ class SpotsClusterPinsLayer extends StatelessWidget {
   final int focusedIndex;
   final String? expandedSpotId;
   final ValueChanged<String?>? onExpandedChanged;
+  final double bundleMaxZoom;
   final double maxZoom;
   final int maxSpiderfyCount;
 
@@ -1440,6 +1522,8 @@ class SpotsClusterPinsLayer extends StatelessWidget {
 
     final layout = computeMapPinLayout(
       spots: spots,
+      zoom: camera.zoom,
+      bundleMaxZoom: bundleMaxZoom,
       project: (p) => camera.projectAtZoom(p, camera.zoom),
       unproject: (px) => camera.unprojectAtZoom(px, camera.zoom),
       minWidthPx: minW,
@@ -1458,7 +1542,7 @@ class SpotsClusterPinsLayer extends StatelessWidget {
         if (item.isActive(focusedIndex)) item,
     ];
 
-    final badgeDiameter = _clusterBadgeDiameter(pinSize);
+    final bundleSize = _bundleVisualDiameter(pinSize) + 28.0;
     final mw = SpotsMapPin.markerWidth(pinSize);
     final mh = SpotsMapPin.markerHeight(pinSize);
 
@@ -1479,35 +1563,80 @@ class SpotsClusterPinsLayer extends StatelessWidget {
         MarkerLayer(
           markers: [
             for (final item in ordered)
-              item.isCluster
-                  ? Marker(
-                      point: item.anchor,
-                      width: badgeDiameter,
-                      height: badgeDiameter,
-                      alignment: Alignment.center,
-                      child: _SpotsClusterBadge(
-                        count: item.placeCount,
-                        size: badgeDiameter,
-                        active: item.isActive(focusedIndex),
-                        onTap: () => _onClusterTap(context, camera, item, minW, minH),
-                      ),
-                    )
-                  : Marker(
-                      point: item.anchor,
-                      width: mw,
-                      height: mh,
-                      alignment: Alignment.topCenter,
-                      child: singleBuilder(
-                        context,
-                        item.primaryGroup,
-                        item.representative,
-                        item.isActive(focusedIndex),
-                      ),
+              if (item.isBundle)
+                Marker(
+                  point: item.anchor,
+                  width: bundleSize,
+                  height: bundleSize,
+                  alignment: Alignment.center,
+                  child: _AnimatedDistrictBundle(
+                    count: item.placeCount,
+                    diameter: _bundleVisualDiameter(pinSize),
+                    active: item.isActive(focusedIndex),
+                    areaLabel: bundleAreaLabel([
+                      for (final g in item.groups) spots[g.indices.first],
+                    ]),
+                    onTap: () => _onBundleTap(camera, item),
+                  ),
+                )
+              else if (item.isCluster)
+                Marker(
+                  point: item.anchor,
+                  width: mw + 14.0,
+                  height: mh + 8.0,
+                  alignment: Alignment.topCenter,
+                  child: _CountedLocationPin(
+                    count: item.placeCount,
+                    onTapBadge: () =>
+                        _onClusterTap(context, camera, item, minW, minH),
+                    child: singleBuilder(
+                      context,
+                      item.primaryGroup,
+                      item.representative,
+                      item.isActive(focusedIndex),
                     ),
+                  ),
+                )
+              else
+                Marker(
+                  point: item.anchor,
+                  width: mw,
+                  height: mh,
+                  alignment: Alignment.topCenter,
+                  child: singleBuilder(
+                    context,
+                    item.primaryGroup,
+                    item.representative,
+                    item.isActive(focusedIndex),
+                  ),
+                ),
           ],
         ),
       ],
     );
+  }
+
+  void _onBundleTap(MapCamera camera, SpotsClusterItem item) {
+    onExpandedChanged?.call(null);
+    final points = [
+      for (final g in item.groups)
+        LatLng(spots[g.indices.first].lat, spots[g.indices.first].lng),
+    ];
+    final bounds = LatLngBounds.fromPoints(points);
+    final fitted = CameraFit.bounds(
+      bounds: bounds,
+      padding: const EdgeInsets.all(84),
+      maxZoom: 16.0,
+    ).fit(camera);
+
+    // Jika hasil fit hanya mencakup area kecamatan kecil, pastikan langsung
+    // melewati batas bundleMaxZoom supaya lokasi individunya terbuka.
+    final spanLat = (bounds.north - bounds.south).abs();
+    final spanLng = (bounds.east - bounds.west).abs();
+    final targetZoom = (spanLat <= 0.06 && spanLng <= 0.06)
+        ? math.max(fitted.zoom, bundleMaxZoom + 0.6)
+        : fitted.zoom;
+    mapController.move(fitted.center, targetZoom);
   }
 
   void _onClusterTap(
@@ -1522,7 +1651,6 @@ class SpotsClusterPinsLayer extends StatelessWidget {
         LatLng(spots[g.indices.first].lat, spots[g.indices.first].lng),
     ];
 
-    // Cek apakah titik-titik tempat ini bisa terpisah bila kamera dizoom ke bounds.
     var minX = double.infinity;
     var maxX = -double.infinity;
     var minY = double.infinity;
@@ -1568,65 +1696,258 @@ class SpotsClusterPinsLayer extends StatelessWidget {
   }
 }
 
-class _SpotsClusterBadge extends StatelessWidget {
-  const _SpotsClusterBadge({
+/// Pin lokasi tunggal yang ditempeli indikator jumlah tempat berdekatan (mis. `2`)
+/// saat beberapa tempat sangat rapat pada mode lokasi.
+class _CountedLocationPin extends StatelessWidget {
+  const _CountedLocationPin({
     required this.count,
-    required this.size,
+    required this.onTapBadge,
+    required this.child,
+  });
+
+  final int count;
+  final VoidCallback onTapBadge;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeText = count > 99 ? '99+' : '$count';
+    return Semantics(
+      button: true,
+      label: '$count tempat berdekatan di titik ini',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTapBadge,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
+          children: [
+            AbsorbPointer(child: child),
+            Positioned(
+              top: 0,
+              right: 2,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: ink,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: Colors.white, width: 2.2),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x330B1536),
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  badgeText,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 11,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Penanda bundle kecamatan/distrik dengan animasi berdenyut & tumpukan kartu
+/// bergerak sebagai petunjuk visual bahwa terdapat lebih dari 1 tempat.
+class _AnimatedDistrictBundle extends StatefulWidget {
+  const _AnimatedDistrictBundle({
+    required this.count,
+    required this.diameter,
     required this.active,
+    required this.areaLabel,
     required this.onTap,
   });
 
   final int count;
-  final double size;
+  final double diameter;
   final bool active;
+  final String areaLabel;
   final VoidCallback onTap;
 
   @override
+  State<_AnimatedDistrictBundle> createState() =>
+      _AnimatedDistrictBundleState();
+}
+
+class _AnimatedDistrictBundleState extends State<_AnimatedDistrictBundle>
+    with SingleTickerProviderStateMixin {
+  late final controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (calm(context) || !TickerMode.valuesOf(context).enabled) {
+      controller.stop();
+    } else if (!controller.isAnimating) {
+      controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final bg = active ? blue : piko;
-    final label = count > 99 ? '99+' : '$count';
+    final bg = widget.active ? blue : piko;
+    final label = widget.count > 99 ? '99+' : '${widget.count}';
+    final d = widget.diameter;
+    final outer = d + 28.0;
+    final semLabel = widget.areaLabel.isEmpty
+        ? 'Bundle ${widget.count} tempat'
+        : 'Bundle ${widget.areaLabel}, ${widget.count} tempat';
+
     return Semantics(
       button: true,
-      label: '$count spot berdekatan',
-      child: Bouncy(
-        scale: .92,
-        onTap: onTap,
-        child: Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.lerp(bg, Colors.white, .22)!,
-                bg,
-                Color.lerp(bg, const Color(0xFF0E183B), .22)!,
-              ],
-            ),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: active ? yellow : Colors.white,
-              width: 3,
-            ),
-            boxShadow: surfaceShadow,
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Padding(
-              padding: const EdgeInsets.all(5),
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: foregroundOn(bg),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                  height: 1,
+      label: semLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: SizedBox(
+          width: outer,
+          height: outer,
+          child: AnimatedBuilder(
+            animation: controller,
+            builder: (context, core) {
+              final t = controller.value;
+              final wave1 = t;
+              final wave2 = (t + 0.5) % 1.0;
+              final pulse = 1.0 + math.sin(t * 2 * math.pi) * 0.045;
+              final tilt = math.sin(t * 2 * math.pi) * 0.07;
+
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  _PulseRing(diameter: d, progress: wave1, color: bg),
+                  _PulseRing(diameter: d, progress: wave2, color: bg),
+                  // Tumpukan lapisan miring di belakang sebagai tanda >1 tempat
+                  Transform.rotate(
+                    angle: -0.14 + tilt,
+                    child: Container(
+                      width: d * .88,
+                      height: d * .88,
+                      decoration: BoxDecoration(
+                        color: yellow.withValues(alpha: .92),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  ),
+                  Transform.rotate(
+                    angle: 0.14 - tilt,
+                    child: Container(
+                      width: d * .88,
+                      height: d * .88,
+                      decoration: BoxDecoration(
+                        color: coral.withValues(alpha: .92),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  ),
+                  Transform.scale(scale: pulse, child: core),
+                ],
+              );
+            },
+            child: Container(
+              width: d,
+              height: d,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color.lerp(bg, Colors.white, .24)!,
+                    bg,
+                    Color.lerp(bg, const Color(0xFF0E183B), .24)!,
+                  ],
+                ),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: widget.active ? yellow : Colors.white,
+                  width: 3,
+                ),
+                boxShadow: surfaceShadow,
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: foregroundOn(bg),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 17,
+                          height: 1,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'area',
+                        style: TextStyle(
+                          color: foregroundOn(bg).withValues(alpha: .88),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 9,
+                          height: 1,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PulseRing extends StatelessWidget {
+  const _PulseRing({
+    required this.diameter,
+    required this.progress,
+    required this.color,
+  });
+
+  final double diameter, progress;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = diameter + progress * 26.0;
+    final alpha = ((1.0 - progress) * 0.36).clamp(0.0, 1.0);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: color.withValues(alpha: alpha),
+          width: 2.5,
         ),
       ),
     );

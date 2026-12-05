@@ -160,7 +160,7 @@ class _SpotsShellState extends State<SpotsShell> {
   final search = TextEditingController();
   List<Spot> spots = [], mine = [], saved = [];
   Position? position;
-  int tab = 0, focused = 0, reelStart = 0, profileView = 0;
+  int tab = 0, focused = -1, reelStart = 0, profileView = 0;
   String? expandedClusterSpotId;
   List<Store> nearStores = [];
   String? category;
@@ -347,7 +347,7 @@ class _SpotsShellState extends State<SpotsShell> {
         setState(() {
           farAway = fallback && found.isNotEmpty;
           spots = found;
-          focused = 0;
+          focused = -1;
           expandedClusterSpotId = null;
         });
         if (tab == 0) {
@@ -990,12 +990,21 @@ class _SpotsShellState extends State<SpotsShell> {
 
   void _focusMapGroup(MapPlaceGroup group, {bool cycle = false}) {
     final active = group.isActive(focused);
+    if (active && cycle && group.indices.length == 1) {
+      setState(() => focused = -1);
+      return;
+    }
     final nextIdx = cycle && active && group.indices.length > 1
         ? group.indices[
               (group.indices.indexOf(focused) + 1) % group.indices.length]
         : group.indices.first;
+    final wasHidden = focused < 0;
     setState(() => focused = nextIdx);
-    if (carousel.hasClients) {
+    if (wasHidden) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && carousel.hasClients) carousel.jumpToPage(nextIdx);
+      });
+    } else if (carousel.hasClients) {
       carousel.animateToPage(
         nextIdx,
         duration: const Duration(milliseconds: 380),
@@ -1008,28 +1017,56 @@ class _SpotsShellState extends State<SpotsShell> {
     final here = position == null
         ? null
         : LatLng(position!.latitude, position!.longitude);
-    final center =
-        (farAway ? null : here) ??
-        (spots.isNotEmpty
-            ? LatLng(spots.first.lat, spots.first.lng)
-            : const LatLng(-6.2088, 106.8456));
+    final hasSelection = spots.isNotEmpty && focused >= 0 && focused < spots.length;
     final bottomInset = wide ? 24.0 : 112.0;
+
+    final CameraFit? overviewFit;
+    final LatLng initialCenter;
+    final double initialZoom;
+    if (here != null && !farAway) {
+      overviewFit = null;
+      initialCenter = here;
+      initialZoom = 12.0;
+    } else if (spots.length > 1) {
+      final pts = [for (final s in spots) LatLng(s.lat, s.lng)];
+      overviewFit = CameraFit.bounds(
+        bounds: LatLngBounds.fromPoints(pts),
+        padding: const EdgeInsets.all(56),
+        maxZoom: 11.5,
+      );
+      initialCenter = pts.first;
+      initialZoom = 11.5;
+    } else if (spots.length == 1) {
+      overviewFit = null;
+      initialCenter = LatLng(spots.first.lat, spots.first.lng);
+      initialZoom = 12.0;
+    } else {
+      overviewFit = null;
+      initialCenter = const LatLng(-2.5, 117.5);
+      initialZoom = 4.5;
+    }
+
     return Stack(
       children: [
         FlutterMap(
           key: ValueKey('map-$farAway-${spots.isEmpty}'),
           mapController: mapController,
           options: MapOptions(
-            initialCenter: center,
-            initialZoom: 12,
+            initialCameraFit: overviewFit,
+            initialCenter: initialCenter,
+            initialZoom: initialZoom,
             backgroundColor: spotsMapCanvasColor,
             onTap: (_, _) {
-              if (expandedClusterSpotId != null) {
-                setState(() => expandedClusterSpotId = null);
+              if (focused >= 0 || expandedClusterSpotId != null) {
+                setState(() {
+                  focused = -1;
+                  expandedClusterSpotId = null;
+                });
               }
             },
             onPositionChanged: (camera, _) {
-              if (expandedClusterSpotId != null && camera.zoom < 16.0) {
+              if (expandedClusterSpotId != null &&
+                  camera.zoom < kMapBundleMaxZoom) {
                 setState(() => expandedClusterSpotId = null);
               }
             },
@@ -1084,7 +1121,7 @@ class _SpotsShellState extends State<SpotsShell> {
               pinSize: 44,
               activeScale: 1.14,
               topInset: MediaQuery.paddingOf(context).top + 74,
-              bottomInset: spots.isEmpty ? 32 : bottomInset + 132,
+              bottomInset: hasSelection ? bottomInset + 132 : bottomInset,
             ),
             const RichAttributionWidget(
               alignment: AttributionAlignment.bottomLeft,
@@ -1161,7 +1198,7 @@ class _SpotsShellState extends State<SpotsShell> {
             right: 0,
             child: Notice(error!, onRetry: refresh),
           ),
-        if (spots.isNotEmpty)
+        if (hasSelection)
           Positioned(
             left: 0,
             right: 0,
@@ -1174,7 +1211,7 @@ class _SpotsShellState extends State<SpotsShell> {
                 setState(() => focused = i);
                 mapController.move(
                   LatLng(spots[i].lat, spots[i].lng),
-                  math.max(mapController.camera.zoom, 12),
+                  math.max(mapController.camera.zoom, kMapBundleMaxZoom + 0.5),
                 );
               },
               itemBuilder: (context, i) => Center(
@@ -1182,11 +1219,43 @@ class _SpotsShellState extends State<SpotsShell> {
                   constraints: const BoxConstraints(maxWidth: 520),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: _MiniCard(
-                      spot: spots[i],
-                      repo: repo,
-                      onTap: () => open(spots[i]),
-                      onRoute: () => openRoute(context, spots[i]),
+                    child: Stack(
+                      children: [
+                        _MiniCard(
+                          spot: spots[i],
+                          repo: repo,
+                          onTap: () => open(spots[i]),
+                          onRoute: () => openRoute(context, spots[i]),
+                        ),
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: Semantics(
+                            button: true,
+                            label: 'Tutup pilihan spot',
+                            child: Bouncy(
+                              scale: .9,
+                              onTap: () => setState(() => focused = -1),
+                              child: Container(
+                                width: 28,
+                                height: 28,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: pale,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: line),
+                                ),
+                                child: const SpotIcon(
+                                  Glyph.close,
+                                  size: 13,
+                                  color: ink,
+                                  tint: false,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
