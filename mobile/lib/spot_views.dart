@@ -420,7 +420,11 @@ class _Count extends StatelessWidget {
     child: Text(
       compact(value),
       key: ValueKey(value),
-      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+      style: TextStyle(
+        fontWeight: FontWeight.w900,
+        fontSize: 14,
+        color: inkOf(context),
+      ),
     ),
   );
 }
@@ -954,7 +958,7 @@ class _SpotDetailState extends State<SpotDetail> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Edit spot', style: display(26)),
+              Text('Edit spot', style: display(26, color: inkOf(context))),
               const SizedBox(height: 14),
               TextField(
                 controller: titleField,
@@ -1951,9 +1955,12 @@ Future<void> showReportSheet(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: display(24)),
+            Text(title, style: display(24, color: inkOf(context))),
             const SizedBox(height: 6),
-            Text('Pilih alasan laporan:', style: small),
+            Text(
+              'Pilih alasan laporan:',
+              style: small.copyWith(color: mutedOf(context)),
+            ),
             const SizedBox(height: 12),
             for (final r in reasons)
               ListTile(
@@ -2137,29 +2144,39 @@ class _AuthSheetState extends State<AuthSheet> {
     required Glyph glyph,
     required Color accent,
     Widget? suffix,
-  }) => InputDecoration(
-    hintText: hint,
-    filled: true,
-    fillColor: const Color(0xFFF3F7FE),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-    prefixIcon: Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-      child: SpotIcon(glyph, size: 20, color: ink, accent: accent),
-    ),
-    suffixIcon: suffix,
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
-      borderSide: BorderSide.none,
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
-      borderSide: const BorderSide(color: Color(0xFFE3ECFA)),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
-      borderSide: const BorderSide(color: Color(0xFF4A88FF), width: 1.8),
-    ),
-  );
+  }) {
+    final dark = isDark(context);
+    return InputDecoration(
+      hintText: hint,
+      filled: true,
+      fillColor: dark ? darkSurface2 : const Color(0xFFF3F7FE),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      prefixIcon: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        child: SpotIcon(
+          glyph,
+          size: 20,
+          color: inkOf(context),
+          accent: accent,
+        ),
+      ),
+      suffixIcon: suffix,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(
+          color: dark ? darkGlassBorder : const Color(0xFFE3ECFA),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: Color(0xFF4A88FF), width: 1.8),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2238,15 +2255,15 @@ class _AuthSheetState extends State<AuthSheet> {
                                 height: 40,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: .88),
+                                  color: cardOf(context).withValues(alpha: .9),
                                   shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white),
+                                  border: Border.all(color: lineOf(context)),
                                   boxShadow: surfaceShadow,
                                 ),
-                                child: const SpotIcon(
+                                child: SpotIcon(
                                   Glyph.back,
                                   size: 18,
-                                  color: ink,
+                                  color: inkOf(context),
                                   tint: false,
                                 ),
                               ),
@@ -2264,7 +2281,10 @@ class _AuthSheetState extends State<AuthSheet> {
                                       register
                                           ? 'Buat Akun Baru'
                                           : 'Selamat Datang',
-                                      style: title.copyWith(fontSize: 20),
+                                      style: title.copyWith(
+                                        fontSize: 20,
+                                        color: inkOf(context),
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -2275,7 +2295,10 @@ class _AuthSheetState extends State<AuthSheet> {
                                     textAlign: TextAlign.center,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: small.copyWith(fontSize: 12),
+                                    style: small.copyWith(
+                                      fontSize: 12,
+                                      color: mutedOf(context),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -2289,9 +2312,12 @@ class _AuthSheetState extends State<AuthSheet> {
                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .9),
+                          color: cardOf(context).withValues(alpha: .9),
                           borderRadius: BorderRadius.circular(99),
-                          border: Border.all(color: Colors.white, width: 1.5),
+                          border: Border.all(
+                            color: lineOf(context),
+                            width: 1.5,
+                          ),
                           boxShadow: surfaceShadow,
                         ),
                         child: Row(
@@ -2351,7 +2377,7 @@ class _AuthSheetState extends State<AuthSheet> {
                                               size: 16,
                                               color: register == isReg
                                                   ? Colors.white
-                                                  : ink,
+                                                  : inkOf(context),
                                               tint: false,
                                             ),
                                             const SizedBox(width: 6),
@@ -2362,7 +2388,7 @@ class _AuthSheetState extends State<AuthSheet> {
                                                 fontSize: 14,
                                                 color: register == isReg
                                                     ? Colors.white
-                                                    : ink,
+                                                    : inkOf(context),
                                               ),
                                             ),
                                           ],
@@ -2376,13 +2402,16 @@ class _AuthSheetState extends State<AuthSheet> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      // Kartu formulir putih bersih dengan tepi kaca
+                      // Kartu formulir bersih dengan tepi kaca
                       Container(
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .94),
+                          color: cardOf(context).withValues(alpha: .94),
                           borderRadius: BorderRadius.circular(28),
-                          border: Border.all(color: Colors.white, width: 1.5),
+                          border: Border.all(
+                            color: lineOf(context),
+                            width: 1.5,
+                          ),
                           boxShadow: surfaceShadow,
                         ),
                         child: Column(
@@ -2688,9 +2717,16 @@ class _StoreTeaserState extends State<_StoreTeaser> {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF4D6),
+            color: isDark(context)
+                ? const Color(0xFF282436)
+                : const Color(0xFFFFF4D6),
             borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: const Color(0xFFFFE19A), width: 2),
+            border: Border.all(
+              color: isDark(context)
+                  ? darkGlassBorder
+                  : const Color(0xFFFFE19A),
+              width: 2,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2703,19 +2739,30 @@ class _StoreTeaserState extends State<_StoreTeaser> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Belanja di sini', style: display(20)),
+                        Text(
+                          'Belanja di sini',
+                          style: display(20, color: inkOf(context)),
+                        ),
                         Text(
                           store.onlineOrders
                               ? '${products.length} produk · bisa pesan online'
                               : 'Beli di lokasi',
-                          style: small.copyWith(fontSize: 12.5),
+                          style: small.copyWith(
+                            fontSize: 12.5,
+                            color: mutedOf(context),
+                          ),
                         ),
                       ],
                     ),
                   ),
                   Transform.rotate(
                     angle: 3.1416,
-                    child: const SpotIcon(Glyph.back, size: 20, tint: false),
+                    child: SpotIcon(
+                      Glyph.back,
+                      size: 20,
+                      color: inkOf(context),
+                      tint: false,
+                    ),
                   ),
                 ],
               ),
@@ -2783,14 +2830,14 @@ class _TaggedRow extends StatelessWidget {
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Text('Bareng', style: small),
+            Text('Bareng', style: small.copyWith(color: mutedOf(context))),
             for (final person in people)
               Bouncy(
                 onTap: () => openProfile(context, repo, person.id),
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEDF1FF),
+                    color: surface2Of(context),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(

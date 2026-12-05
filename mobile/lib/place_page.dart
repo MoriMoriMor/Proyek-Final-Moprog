@@ -98,11 +98,14 @@ class PlaceHighlights extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Dokumentasi tempat ini', style: display(22)),
+                  Text(
+                    'Dokumentasi tempat ini',
+                    style: display(22, color: inkOf(context)),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     '${spots.length} dokumentasi dari $people orang',
-                    style: small,
+                    style: small.copyWith(color: mutedOf(context)),
                   ),
                 ],
               ),
@@ -385,7 +388,10 @@ class _PlacePageState extends State<PlacePage> {
                         child: CategorySticker(category),
                       ),
                       const SizedBox(height: 10),
-                      Text(widget.from.title, style: display(30, height: 1.05)),
+                      Text(
+                        widget.from.title,
+                        style: display(30, color: inkOf(context), height: 1.05),
+                      ),
                       const SizedBox(height: 6),
                       Text(
                         [
@@ -394,7 +400,10 @@ class _PlacePageState extends State<PlacePage> {
                           if (videoCount > 0) '$videoCount video',
                           '${spots.length} cerita dari $people orang',
                         ].join(' · '),
-                        style: small.copyWith(fontSize: 13.5),
+                        style: small.copyWith(
+                          fontSize: 13.5,
+                          color: mutedOf(context),
+                        ),
                       ),
                       const SizedBox(height: 14),
                       FrostedSurface(
@@ -436,7 +445,7 @@ class _PlacePageState extends State<PlacePage> {
                                           fontSize: 13,
                                           color: viewMode == i
                                               ? Colors.white
-                                              : ink,
+                                              : inkOf(context),
                                         ),
                                       ),
                                     ),

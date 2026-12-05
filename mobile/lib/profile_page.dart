@@ -152,6 +152,7 @@ class _ProfilePageState extends State<ProfilePage> {
   SpotsRepository get repo => widget.repo;
   bool get self => repo.userId == widget.userId;
 
+  final _scroll = ScrollController();
   UserProfile? profile;
   ProfileStats stats = const ProfileStats();
   List<Spot> posts = [];
@@ -169,10 +170,28 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void didUpdateWidget(covariant ProfilePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.refreshTick != widget.refreshTick ||
-        oldWidget.userId != widget.userId) {
+    if (oldWidget.refreshTick != widget.refreshTick) {
+      if (_scroll.hasClients) {
+        if (calm(context)) {
+          _scroll.jumpTo(0);
+        } else {
+          _scroll.animateTo(
+            0,
+            duration: motionPage,
+            curve: easyEaseCurve,
+          );
+        }
+      }
+      load();
+    } else if (oldWidget.userId != widget.userId) {
       load();
     }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   Future<void> load() async {
@@ -288,6 +307,7 @@ class _ProfilePageState extends State<ProfilePage> {
               edgeOffset: top,
               onRefresh: load,
               child: ListView(
+                controller: _scroll,
                 padding: EdgeInsets.fromLTRB(
                   16,
                   top + 8,
@@ -538,16 +558,19 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
       ),
       const SizedBox(height: 12),
-      Text(p.displayName, style: title.copyWith(fontSize: 18)),
+      Text(
+        p.displayName,
+        style: title.copyWith(fontSize: 18, color: inkOf(context)),
+      ),
       if (p.bio.isNotEmpty) ...[
         const SizedBox(height: 4),
         MentionText(
           p.bio,
           repo: repo,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w700,
             height: 1.45,
-            color: Color(0xFF2E3A64),
+            color: inkOf(context),
           ),
         ),
       ],
@@ -566,9 +589,9 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardOf(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: line, width: 1.4),
+          border: Border.all(color: lineOf(context), width: 1.4),
         ),
         child: Row(
           children: [
@@ -579,10 +602,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 '$days hari · ${tier.name}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 14,
-                  color: ink,
+                  color: inkOf(context),
                 ),
               ),
             ),
@@ -654,9 +677,9 @@ class _ProfilePageState extends State<ProfilePage> {
       children: [
         Expanded(
           child: Chunky(
-            color: stats.isFollowing ? Colors.white : coral,
-            edge: stats.isFollowing ? line : null,
-            border: stats.isFollowing ? line : null,
+            color: stats.isFollowing ? cardOf(context) : coral,
+            edge: stats.isFollowing ? lineOf(context) : null,
+            border: stats.isFollowing ? lineOf(context) : null,
             expand: true,
             padding: const EdgeInsets.symmetric(vertical: 12),
             onTap: busy ? null : toggleFollow,
@@ -664,7 +687,7 @@ class _ProfilePageState extends State<ProfilePage> {
               stats.isFollowing ? 'Mengikuti' : 'Ikuti',
               style: TextStyle(
                 fontSize: 15,
-                color: stats.isFollowing ? ink : Colors.white,
+                color: stats.isFollowing ? inkOf(context) : Colors.white,
               ),
             ),
           ),
@@ -676,15 +699,15 @@ class _ProfilePageState extends State<ProfilePage> {
           button: true,
           label: 'Laporkan atau blokir',
           child: Chunky(
-            color: Colors.white,
-            edge: line,
-            border: line,
+            color: cardOf(context),
+            edge: lineOf(context),
+            border: lineOf(context),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             onTap: moderationMenu,
             child: SpotIcon(
               Glyph.flag,
               size: 18,
-              color: blocked ? danger : ink,
+              color: blocked ? danger : inkOf(context),
               accent: blocked ? coral : danger,
             ),
           ),
@@ -769,8 +792,8 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _tabs() {
     final items = _tabList;
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: line, width: 2)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: lineOf(context), width: 2)),
       ),
       child: Row(
         children: [
@@ -782,8 +805,8 @@ class _ProfilePageState extends State<ProfilePage> {
                   selected: tab == i,
                   button: true,
                   label: label,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  child: Bouncy(
+                    scale: .92,
                     onTap: () {
                       HapticFeedback.selectionClick();
                       setState(() => tab = i);
@@ -795,7 +818,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         SpotIcon(
                           glyph,
                           size: 22,
-                          color: tab == i ? ink : muted,
+                          color: tab == i ? inkOf(context) : mutedOf(context),
                           accent: yellow,
                           tint: tab == i,
                         ),
@@ -903,9 +926,12 @@ class _Stat extends StatelessWidget {
               curve: Curves.easeOutBack,
               builder: (_, v, child) =>
                   Transform.scale(scale: .6 + v * .4, child: child),
-              child: Text(value, style: display(22)),
+              child: Text(value, style: display(22, color: inkOf(context))),
             ),
-            Text(label, style: small.copyWith(fontSize: 12.5)),
+            Text(
+              label,
+              style: small.copyWith(fontSize: 12.5, color: mutedOf(context)),
+            ),
           ],
         ),
       ),
@@ -926,21 +952,28 @@ class _PassportChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(9, 6, 12, 6),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: cardOf(context),
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: line, width: 1.4),
+      border: Border.all(color: lineOf(context), width: 1.4),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SpotIcon(glyph, size: 17, color: edgeOf(color), tint: false),
+        SpotIcon(
+          glyph,
+          size: 17,
+          color: isDark(context)
+              ? Color.lerp(color, Colors.white, .22)!
+              : edgeOf(color),
+          tint: false,
+        ),
         const SizedBox(width: 5),
         Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w900,
             fontSize: 13,
-            color: ink,
+            color: inkOf(context),
           ),
         ),
       ],
@@ -994,13 +1027,14 @@ class _GridTile extends StatelessWidget {
               top: 6,
               child: Container(
                 padding: const EdgeInsets.all(4),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
+                decoration: BoxDecoration(
+                  color: cardOf(context),
                   shape: BoxShape.circle,
                 ),
                 child: SpotIcon(
                   category.glyph,
                   size: 16,
+                  color: inkOf(context),
                   accent: category.color,
                 ),
               ),
@@ -1078,7 +1112,7 @@ class _SpotMapState extends State<_SpotMap> {
       children: [
         Text(
           '${widget.spots.length} spot di ${widget.cities} kota',
-          style: title.copyWith(fontSize: 16),
+          style: title.copyWith(fontSize: 16, color: inkOf(context)),
         ),
         const SizedBox(height: 10),
         ClipRRect(
@@ -1255,7 +1289,10 @@ class UserRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(profile.displayName, style: title.copyWith(fontSize: 15)),
+                Text(
+                  profile.displayName,
+                  style: title.copyWith(fontSize: 15, color: inkOf(context)),
+                ),
                 Row(
                   children: [
                     Flexible(
@@ -1263,7 +1300,10 @@ class UserRow extends StatelessWidget {
                         '@${profile.username}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: small.copyWith(fontSize: 12.5),
+                        style: small.copyWith(
+                          fontSize: 12.5,
+                          color: mutedOf(context),
+                        ),
                       ),
                     ),
                     if (profile.streak > 0) ...[

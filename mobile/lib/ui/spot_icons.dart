@@ -1,5 +1,8 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
+import 'motion.dart';
+import 'theme.dart';
 
 /// Ikon Spots digambar sendiri: garis tebal membulat dengan blok warna
 /// yang sedikit bergeser, seperti cetakan sablon yang meleset.
@@ -184,7 +187,7 @@ class SpotIcon extends StatelessWidget {
     this.glyph, {
     super.key,
     this.size = 24,
-    this.color = const Color(0xFF192553),
+    this.color,
     this.accent = const Color(0xFFF4C65F),
     this.tint = true,
     this.solid = false,
@@ -193,16 +196,34 @@ class SpotIcon extends StatelessWidget {
 
   final Glyph glyph;
   final double size;
-  final Color color, accent;
+  final Color? color;
+  final Color accent;
   final bool tint, solid;
   final String? label;
 
   @override
-  Widget build(BuildContext context) => SvgPicture.string(
-    glyph.svg(color, accent, tint: tint, solid: solid),
-    width: size,
-    height: size,
-    semanticsLabel: label,
-    excludeFromSemantics: label == null,
-  );
+  Widget build(BuildContext context) {
+    final resolved = color ?? IconTheme.of(context).color ?? inkOf(context);
+    final pressed = PressFeedback.of(context);
+    final reduce = calm(context);
+    final svg = SvgPicture.string(
+      glyph.svg(resolved, accent, tint: tint, solid: solid),
+      width: size,
+      height: size,
+      semanticsLabel: label,
+      excludeFromSemantics: label == null,
+    );
+    if (reduce) return svg;
+    return AnimatedScale(
+      scale: pressed ? .86 : 1.0,
+      duration: motionTime(context, motionQuick),
+      curve: easyEaseCurve,
+      child: AnimatedRotation(
+        turns: pressed ? -.022 : 0.0,
+        duration: motionTime(context, motionQuick),
+        curve: easyEaseCurve,
+        child: svg,
+      ),
+    );
+  }
 }

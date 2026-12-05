@@ -808,9 +808,6 @@ class _ChibiEarthPainter extends CustomPainter {
     }
     visible.sort((a, b) => a.z.compareTo(b.z));
 
-    final pinObstacles = <Rect>[];
-    final labelCandidates = <(int index, PinLabelRequest req)>[];
-
     for (final v in visible) {
       final pos = Offset(center.dx + v.x * radius, center.dy - v.y * radius);
       // Pudar halus saat mendekati horizon agar tidak pernah mendadak muncul/hilang
@@ -860,56 +857,10 @@ class _ChibiEarthPainter extends CustomPainter {
         sy: sy,
         alpha: alpha,
       );
-
-      final pinRect = chibiPinBounds(
-        tipAnchor: pinAnchor,
-        size: pinSize,
-        sx: sx,
-        sy: sy,
-      );
-      pinObstacles.add(pinRect);
-
-      if (v.z > 0.20 && alpha > 0.15) {
-        labelCandidates.add((
-          v.index,
-          PinLabelRequest(
-            tipAnchor: pinAnchor,
-            pinRect: pinRect,
-            color: v.category.color,
-            label: v.spot.city,
-            alpha: alpha,
-          ),
-        ));
-      }
     }
 
     // 9. Busur lintasan orbit bagian depan
     _drawOrbitArc(canvas, orbitPhase, front: true);
-
-    // 10. Label nama lokasi pada pin (sinkron di Canvas, bebas tumpang tindih
-    // dengan pin sendiri, pin tetangga, maupun label lain).
-    if (labelCandidates.isNotEmpty) {
-      final tapped = motion.tappedPinIndex;
-      final prioritized = <PinLabelRequest>[
-        for (final entry in labelCandidates.reversed)
-          if (entry.$1 == tapped) entry.$2,
-        for (final entry in labelCandidates.reversed)
-          if (entry.$1 != tapped) entry.$2,
-      ];
-      final safe = Rect.fromLTWH(
-        4.0,
-        4.0,
-        math.max(8.0, size.width - 8.0),
-        math.max(8.0, size.height - 8.0),
-      );
-      final placed = solvePinLabels(
-        safeBounds: safe,
-        requests: prioritized,
-        pinObstacles: pinObstacles,
-        fontSize: (radius * .066).clamp(9.5, 11.5),
-      );
-      paintPlacedPinLabels(canvas, placed);
-    }
   }
 
   void _drawOrbitArc(Canvas canvas, double orbitPhase, {required bool front}) {

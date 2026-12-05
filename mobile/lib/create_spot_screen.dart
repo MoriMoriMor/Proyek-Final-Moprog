@@ -633,7 +633,7 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
                     point == null
                         ? 'Belum ada titik'
                         : '${point!.latitude.toStringAsFixed(5)}, ${point!.longitude.toStringAsFixed(5)}',
-                    style: small,
+                    style: small.copyWith(color: mutedOf(context)),
                   ),
                 ),
                 Chunky(

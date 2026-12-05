@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'profile_page.dart';
-import 'seller_screens.dart';
 import 'spot.dart';
 import 'spot_views.dart';
 import 'spots_repository.dart';
@@ -43,7 +41,6 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   UserProfile? profile;
-  bool admin = false;
   bool loading = true;
 
   @override
@@ -55,91 +52,14 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> load() async {
     setState(() => loading = true);
     try {
-      final results = await Future.wait([
-        widget.repo.myProfile(),
-        widget.repo.isAdmin(),
-      ]);
+      final result = await widget.repo.myProfile();
       if (!mounted) return;
       setState(() {
-        profile = results[0] as UserProfile?;
-        admin = results[1] as bool;
+        profile = result;
         loading = false;
       });
     } catch (_) {
       if (mounted) setState(() => loading = false);
-    }
-  }
-
-  Future<void> _signInAdminDemo() async {
-    await widget.repo.signIn('admin@spots.id', 'admin123');
-    if (!mounted) return;
-    await load();
-    widget.onChanged?.call();
-    if (mounted) message(context, 'Masuk sebagai Admin ACC Toko.');
-  }
-
-  Future<void> _signInAdminLive() async {
-    final emailCtrl = TextEditingController(text: 'admin@spots.id');
-    final passCtrl = TextEditingController(text: 'admin123');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Masuk Akun Admin'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Gunakan akun admin default (admin@spots.id / admin123). Pastikan migrasi 202612060002_admin_account.sql sudah dijalankan di Supabase SQL Editor.',
-              style: small,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: emailCtrl,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(hintText: 'Email admin'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: passCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(hintText: 'Kata sandi'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Masuk'),
-          ),
-        ],
-      ),
-    );
-    final email = emailCtrl.text.trim();
-    final pass = passCtrl.text;
-    emailCtrl.dispose();
-    passCtrl.dispose();
-    if (ok != true || !mounted) return;
-    try {
-      await widget.repo.signIn(email, pass);
-      if (!mounted) return;
-      await load();
-      widget.onChanged?.call();
-      if (!mounted) return;
-      if (admin) {
-        message(context, 'Masuk sebagai Admin.');
-      } else {
-        message(
-          context,
-          'Akun masuk, tetapi belum terdaftar di tabel public.app_admins.',
-        );
-      }
-    } catch (e) {
-      if (mounted) message(context, friendlyError(e));
     }
   }
 
@@ -301,99 +221,6 @@ class _SettingsPageState extends State<SettingsPage> {
                               if (mounted) nav.maybePop();
                             },
                           ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    _Section(
-                      title: 'Admin Toko',
-                      children: [
-                        if (admin)
-                          ListTile(
-                            leading: const SpotIcon(
-                              Glyph.shield,
-                              size: 22,
-                              accent: grape,
-                            ),
-                            title: const Text(
-                              'ACC Pengajuan Toko',
-                              style: TextStyle(fontWeight: FontWeight.w900),
-                            ),
-                            subtitle: const Text(
-                              'Setujui atau tolak toko baru yang mendaftar.',
-                            ),
-                            trailing: const Pill(
-                              color: Color(0xFFF1ECFF),
-                              child: Text(
-                                'Admin',
-                                style: TextStyle(color: grape),
-                              ),
-                            ),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    AdminReviewPage(repo: widget.repo),
-                              ),
-                            ),
-                          )
-                        else if (widget.repo.isDemo)
-                          ListTile(
-                            leading: const SpotIcon(
-                              Glyph.shield,
-                              size: 22,
-                              accent: grape,
-                            ),
-                            title: const Text(
-                              'Masuk akun Admin (Demo)',
-                              style: TextStyle(fontWeight: FontWeight.w900),
-                            ),
-                            subtitle: const Text(
-                              'Gunakan admin@spots.id untuk review & ACC toko.',
-                            ),
-                            onTap: _signInAdminDemo,
-                          )
-                        else ...[
-                          ListTile(
-                            leading: const SpotIcon(
-                              Glyph.shield,
-                              size: 22,
-                              accent: grape,
-                            ),
-                            title: const Text(
-                              'Masuk sebagai Admin',
-                              style: TextStyle(fontWeight: FontWeight.w900),
-                            ),
-                            subtitle: const Text(
-                              'Login dengan akun admin@spots.id (sandi: admin123).',
-                            ),
-                            onTap: _signInAdminLive,
-                          ),
-                          if (me != null) ...[
-                            Divider(height: 1, color: lineOf(context)),
-                            ListTile(
-                              leading: const SpotIcon(
-                                Glyph.share,
-                                size: 19,
-                                accent: piko,
-                              ),
-                              title: const Text(
-                                'Salin User ID (untuk app_admins)',
-                                style: TextStyle(fontWeight: FontWeight.w800),
-                              ),
-                              subtitle: Text(
-                                me,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onTap: () async {
-                                await Clipboard.setData(ClipboardData(text: me));
-                                if (context.mounted) {
-                                  message(context, 'User ID disalin.');
-                                }
-                              },
-                            ),
-                          ],
                         ],
                       ],
                     ),

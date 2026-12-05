@@ -29,6 +29,7 @@ class ReelsView extends StatefulWidget {
     this.initialIndex = 0,
     this.loading = false,
     this.bottomInset = 0,
+    this.refreshTick = 0,
   });
 
   final List<Spot> spots;
@@ -38,6 +39,7 @@ class ReelsView extends StatefulWidget {
   final int initialIndex;
   final bool loading;
   final double bottomInset;
+  final int refreshTick;
 
   @override
   State<ReelsView> createState() => _ReelsViewState();
@@ -55,6 +57,25 @@ class _ReelsViewState extends State<ReelsView> {
       if (mounted) setState(() => hint = false);
     });
     GameState.instance.track('reel');
+  }
+
+  @override
+  void didUpdateWidget(covariant ReelsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) {
+      if (controller.hasClients && current != 0) {
+        if (calm(context)) {
+          controller.jumpToPage(0);
+        } else {
+          controller.animateToPage(
+            0,
+            duration: motionPage,
+            curve: easyEaseCurve,
+          );
+        }
+      }
+      widget.onChanged();
+    }
   }
 
   @override
@@ -157,11 +178,15 @@ class _ReelsViewState extends State<ReelsView> {
                     child: Bouncy(
                       onTap: () {
                         if (!controller.hasClients) return;
-                        controller.animateToPage(
-                          0,
-                          duration: motionTime(context, motionPage),
-                          curve: easyEaseCurve,
-                        );
+                        if (calm(context)) {
+                          controller.jumpToPage(0);
+                        } else {
+                          controller.animateToPage(
+                            0,
+                            duration: motionPage,
+                            curve: easyEaseCurve,
+                          );
+                        }
                       },
                       child: FrostedSurface(
                         dark: true,

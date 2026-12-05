@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
@@ -31,22 +32,30 @@ class FrostedSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = fill ?? (dark ? darkGlassFill : cardOf(context));
-    final rim = borderColor ?? (dark ? darkGlassBorder : lineOf(context));
+    final useDark = dark || isDark(context);
+    final bg = fill ?? (useDark ? darkGlassFill : cardOf(context));
+    final rim = borderColor ?? (useDark ? darkGlassBorder : lineOf(context));
     final r = BorderRadius.circular(radius);
+    final useBlur = sigma > 0 && !calm(context);
+    final box = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: r,
+        border: Border.all(color: rim, width: 1.2),
+      ),
+      child: child,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: r, boxShadow: shadows),
       child: ClipRRect(
         borderRadius: r,
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: r,
-            border: Border.all(color: rim, width: 1.2),
-          ),
-          child: child,
-        ),
+        child: useBlur
+            ? BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                child: box,
+              )
+            : box,
       ),
     );
   }
@@ -165,19 +174,24 @@ class CategorySticker extends StatelessWidget {
     child: FrostedSurface(
       radius: 15,
       sigma: 14,
-      fill: glassStrong,
+      fill: cardOf(context).withValues(alpha: isDark(context) ? .82 : .92),
       padding: const EdgeInsets.fromLTRB(8, 5, 11, 5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SpotIcon(category.glyph, size: 17, accent: category.color),
+          SpotIcon(
+            category.glyph,
+            size: 17,
+            color: inkOf(context),
+            accent: category.color,
+          ),
           const SizedBox(width: 5),
           Text(
             category.label,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 12,
-              color: ink,
+              color: inkOf(context),
             ),
           ),
         ],
@@ -236,64 +250,69 @@ class _CategoryChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    selected: active,
-    button: true,
-    label: item.label,
-    child: Bouncy(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: motionTime(context, motionPage),
-        curve: motionCurve,
-        padding: const EdgeInsets.fromLTRB(12, 11, 16, 11),
-        decoration: BoxDecoration(
-          color: active ? blue : glassStrong,
-          gradient: active
-              ? const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF62A2FF), Color(0xFF3B76F6)],
-                )
-              : null,
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(
-            color: active ? Colors.white.withValues(alpha: .42) : glassBorder,
-            width: 1.3,
+  Widget build(BuildContext context) {
+    final inactiveInk = inkOf(context);
+    return Semantics(
+      selected: active,
+      button: true,
+      label: item.label,
+      child: Bouncy(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: motionTime(context, motionPage),
+          curve: easyEaseCurve,
+          padding: const EdgeInsets.fromLTRB(12, 11, 16, 11),
+          decoration: BoxDecoration(
+            color: active ? blue : cardOf(context),
+            gradient: active
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF62A2FF), Color(0xFF3B76F6)],
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(
+              color: active
+                  ? Colors.white.withValues(alpha: .42)
+                  : lineOf(context),
+              width: 1.3,
+            ),
+            boxShadow: active
+                ? const [
+                    BoxShadow(
+                      color: Color(0x2E3B76F6),
+                      blurRadius: 14,
+                      offset: Offset(0, 6),
+                    ),
+                  ]
+                : surfaceShadow,
           ),
-          boxShadow: active
-              ? const [
-                  BoxShadow(
-                    color: Color(0x2E3B76F6),
-                    blurRadius: 14,
-                    offset: Offset(0, 6),
-                  ),
-                ]
-              : surfaceShadow,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SpotIcon(
-              item.glyph,
-              size: 20,
-              color: active ? Colors.white : ink,
-              accent: active ? Colors.white : piko,
-              tint: !active,
-            ),
-            const SizedBox(width: 7),
-            Text(
-              item.label,
-              style: TextStyle(
-                fontWeight: active ? FontWeight.w900 : FontWeight.w800,
-                fontSize: 14,
-                color: active ? Colors.white : ink,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SpotIcon(
+                item.glyph,
+                size: 20,
+                color: active ? Colors.white : inactiveInk,
+                accent: active ? Colors.white : piko,
+                tint: !active,
               ),
-            ),
-          ],
+              const SizedBox(width: 7),
+              Text(
+                item.label,
+                style: TextStyle(
+                  fontWeight: active ? FontWeight.w900 : FontWeight.w800,
+                  fontSize: 14,
+                  color: active ? Colors.white : inactiveInk,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Petunjuk singkat isi kategori yang sedang dipilih.
@@ -357,7 +376,7 @@ class SpotImage extends StatelessWidget {
           return Stack(
             fit: StackFit.expand,
             children: [
-              const ColoredBox(color: pale),
+              ColoredBox(color: surface2Of(context)),
               AnimatedOpacity(
                 opacity: frame == null ? 0 : 1,
                 duration: motionTime(context, motionPage),
@@ -589,38 +608,47 @@ class Notice extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-    padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFEEF0),
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFFFD2D8), width: 2),
-    ),
-    child: Row(
-      children: [
-        const Piko(size: 30, mood: PikoMood.wow, bounce: false),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: Color(0xFF8E2C3C),
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF351A25) : const Color(0xFFFFEEF0),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: dark ? const Color(0xFF6B2D3F) : const Color(0xFFFFD2D8),
+          width: 2,
         ),
-        if (onRetry != null)
-          TextButton(
-            onPressed: onRetry,
-            child: const Text(
-              'Coba lagi',
-              style: TextStyle(fontWeight: FontWeight.w900, color: danger),
+      ),
+      child: Row(
+        children: [
+          const Piko(size: 30, mood: PikoMood.wow, bounce: false),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: dark ? const Color(0xFFFFC4CE) : const Color(0xFF8E2C3C),
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
-      ],
-    ),
-  );
+          if (onRetry != null)
+            TextButton(
+              onPressed: onRetry,
+              child: Text(
+                'Coba lagi',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: dark ? const Color(0xFFFF889C) : danger,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Keadaan kosong: Piko, satu kalimat, satu tombol.
@@ -990,9 +1018,38 @@ class ScrollRevealShell extends StatefulWidget {
   State<ScrollRevealShell> createState() => _ScrollRevealShellState();
 }
 
-class _ScrollRevealShellState extends State<ScrollRevealShell> {
+class _ScrollRevealShellState extends State<ScrollRevealShell>
+    with SingleTickerProviderStateMixin {
   double _lastPixels = 0;
   bool _revealed = false;
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+  );
+  late final Animation<double> _anim = CurvedAnimation(
+    parent: _ctrl,
+    curve: easyEaseCurve,
+    reverseCurve: easyEaseCurve,
+  );
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _setRevealed(bool show) {
+    if (_revealed == show) return;
+    _revealed = show;
+    if (calm(context)) {
+      _ctrl.value = show ? 1.0 : 0.0;
+    } else if (show) {
+      _ctrl.forward();
+    } else {
+      _ctrl.reverse();
+    }
+    setState(() {});
+  }
 
   bool _onScroll(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return false;
@@ -1000,13 +1057,13 @@ class _ScrollRevealShellState extends State<ScrollRevealShell> {
     final delta = pixels - _lastPixels;
     _lastPixels = pixels;
     if (pixels <= widget.revealThreshold) {
-      if (_revealed) setState(() => _revealed = false);
+      _setRevealed(false);
       return false;
     }
-    if (delta > 5 && _revealed) {
-      setState(() => _revealed = false);
-    } else if (delta < -5 && !_revealed) {
-      setState(() => _revealed = true);
+    if (delta > 5) {
+      _setRevealed(false);
+    } else if (delta < -5) {
+      _setRevealed(true);
     }
     return false;
   }
@@ -1014,6 +1071,7 @@ class _ScrollRevealShellState extends State<ScrollRevealShell> {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
+    final dark = isDark(context);
     return Stack(
       children: [
         NotificationListener<ScrollNotification>(
@@ -1024,55 +1082,51 @@ class _ScrollRevealShellState extends State<ScrollRevealShell> {
           top: top + 8,
           left: 12,
           right: 12,
-          child: Visibility(
-            visible: _revealed,
-            maintainState: false,
-            child: IgnorePointer(
-              ignoring: !_revealed,
-              child: ExcludeSemantics(
-                excluding: !_revealed,
-                child: ExcludeFocus(
-                  excluding: !_revealed,
-                  child: AnimatedSlide(
-                    duration: motionTime(context, motionQuick),
-                    curve: easyEaseCurve,
-                    offset: _revealed ? Offset.zero : const Offset(0, -1.2),
-                    child: AnimatedOpacity(
-                      duration: motionTime(context, motionQuick),
-                      curve: easyEaseCurve,
-                      opacity: _revealed ? 1 : 0,
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: widget.maxWidth,
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                            decoration: BoxDecoration(
-                              color: cardOf(context).withValues(
-                                alpha: isDark(context) ? .94 : .96,
-                              ),
-                              borderRadius: BorderRadius.circular(22),
-                              border: Border.all(
-                                color: lineOf(context).withValues(alpha: .85),
-                                width: 1.1,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(
-                                    alpha: isDark(context) ? .36 : .12,
-                                  ),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: widget.header,
-                          ),
+          child: AnimatedBuilder(
+            animation: _ctrl,
+            builder: (context, child) {
+              final visible = _ctrl.value > 0.005;
+              return Visibility(
+                visible: visible,
+                maintainState: true,
+                child: IgnorePointer(
+                  ignoring: !_revealed,
+                  child: ExcludeSemantics(
+                    excluding: !_revealed,
+                    child: ExcludeFocus(
+                      excluding: !_revealed,
+                      child: FractionalTranslation(
+                        translation: Offset(0, -(1 - _anim.value) * 1.15),
+                        child: Opacity(
+                          opacity: _anim.value.clamp(0.0, 1.0),
+                          child: child,
                         ),
                       ),
                     ),
                   ),
+                ),
+              );
+            },
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: widget.maxWidth,
+                ),
+                child: FrostedSurface(
+                  radius: 22,
+                  sigma: 18,
+                  fill: cardOf(context).withValues(alpha: dark ? .64 : .70),
+                  borderColor: (dark ? Colors.white : lineOf(context))
+                      .withValues(alpha: dark ? .14 : .85),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                  shadows: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: dark ? .32 : .10),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                  child: widget.header,
                 ),
               ),
             ),

@@ -78,9 +78,12 @@ class _FollowButtonState extends State<FollowButton> {
         vertical: widget.compact ? 7 : 9,
       ),
       decoration: BoxDecoration(
-        color: on ? Colors.white : coral,
+        color: on ? cardOf(context) : coral,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: on ? line : edgeOf(coral), width: 2),
+        border: Border.all(
+          color: on ? lineOf(context) : edgeOf(coral),
+          width: 2,
+        ),
       ),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
@@ -92,7 +95,7 @@ class _FollowButtonState extends State<FollowButton> {
           style: TextStyle(
             fontWeight: FontWeight.w900,
             fontSize: widget.compact ? 12.5 : 13.5,
-            color: on ? ink : Colors.white,
+            color: on ? inkOf(context) : Colors.white,
           ),
         ),
       ),
@@ -190,9 +193,9 @@ class _PeopleSearchListState extends State<PeopleSearchList> {
     margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: cardOf(context),
       borderRadius: BorderRadius.circular(22),
-      border: Border.all(color: line),
+      border: Border.all(color: lineOf(context)),
     ),
     child: UserRow(
       profile: person,
@@ -232,9 +235,12 @@ class _PeopleSearchListState extends State<PeopleSearchList> {
             for (final (i, person) in results.indexed)
               Rise(index: i, from: 10, child: _personRow(person)),
         ] else ...[
-          Text('Saran teman', style: display(22)),
+          Text('Saran teman', style: display(22, color: inkOf(context))),
           const SizedBox(height: 4),
-          const Text('Orang yang aktif berbagi spot.', style: small),
+          Text(
+            'Orang yang aktif berbagi spot.',
+            style: small.copyWith(color: mutedOf(context)),
+          ),
           const SizedBox(height: 12),
           if (loading)
             const Shimmer(
@@ -311,18 +317,26 @@ class _PeoplePageState extends State<PeoplePage> {
                         onTap: () => Navigator.maybePop(context),
                       ),
                       const SizedBox(width: 12),
-                      Expanded(child: Text('Cari teman', style: display(30))),
+                      Expanded(
+                        child: Text(
+                          'Cari teman',
+                          style: display(30, color: inkOf(context)),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
                   TextField(
                     controller: query,
                     autofocus: true,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                    decoration: const InputDecoration(
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: inkOf(context),
+                    ),
+                    decoration: InputDecoration(
                       hintText: 'Nama atau @username',
-                      fillColor: Colors.white,
-                      prefixIcon: Padding(
+                      fillColor: cardOf(context),
+                      prefixIcon: const Padding(
                         padding: EdgeInsets.all(13),
                         child: SpotIcon(Glyph.search, size: 22, accent: yellow),
                       ),
@@ -376,20 +390,24 @@ class _RailExtrasState extends State<RailExtras> {
       if (people.isNotEmpty) ...[
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'Saran teman',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                  color: inkOf(context),
+                ),
               ),
             ),
             Bouncy(
               onTap: () => openPeople(context, widget.repo),
-              child: const Text(
+              child: Text(
                 'Lihat semua',
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 12.5,
-                  color: blue,
+                  color: isDark(context) ? const Color(0xFF8BB0FF) : blue,
                 ),
               ),
             ),
@@ -417,9 +435,10 @@ class _RailExtrasState extends State<RailExtras> {
                       '@${person.username}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 12.5,
+                        color: inkOf(context),
                       ),
                     ),
                   ),
@@ -440,17 +459,26 @@ class _RailExtrasState extends State<RailExtras> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: pale,
+            color: surface2Of(context),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: line),
+            border: Border.all(color: lineOf(context)),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              SpotIcon(Glyph.settings, size: 18, color: ink, accent: piko),
-              SizedBox(width: 8),
+              SpotIcon(
+                Glyph.settings,
+                size: 18,
+                color: inkOf(context),
+                accent: piko,
+              ),
+              const SizedBox(width: 8),
               Text(
                 'Pengaturan',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13.5,
+                  color: inkOf(context),
+                ),
               ),
             ],
           ),

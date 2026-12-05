@@ -165,13 +165,14 @@ class _WelcomePageState extends State<WelcomePage> {
                     },
                     child: FrostedSurface(
                       radius: 34,
-                      fill: Colors.white,
-                      borderColor: line,
+                      sigma: 18,
+                      fill: Colors.white.withValues(alpha: .94),
+                      borderColor: Colors.white.withValues(alpha: .8),
                       padding: EdgeInsets.fromLTRB(
-                        26,
-                        veryShort ? 16 : 26,
-                        26,
-                        veryShort ? 14 : 22,
+                        28,
+                        veryShort ? 18 : 30,
+                        28,
+                        veryShort ? 16 : 24,
                       ),
                       shadows: const [
                         BoxShadow(
@@ -280,13 +281,14 @@ class _WelcomePageState extends State<WelcomePage> {
               },
               child: FrostedSurface(
                 radius: 32,
-                fill: Colors.white,
-                borderColor: line,
+                sigma: 16,
+                fill: Colors.white.withValues(alpha: .94),
+                borderColor: Colors.white.withValues(alpha: .8),
                 padding: EdgeInsets.fromLTRB(
                   20,
-                  compactH ? 12 : 18,
+                  compactH ? 14 : 20,
                   20,
-                  compactH ? 10 : 14,
+                  compactH ? 12 : 16,
                 ),
                 shadows: const [
                   BoxShadow(
@@ -413,33 +415,15 @@ class _Headline extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: alignStart ? Alignment.centerLeft : Alignment.center,
-          child: Stack(
-            children: [
-              Text(
-                slide.big,
-                style: TextStyle(
-                  fontFamily: fontDisplay,
-                  fontSize: bigSize,
-                  height: 1.05,
-                  letterSpacing: -.5,
-                  foreground: Paint()
-                    ..style = PaintingStyle.stroke
-                    ..strokeWidth = 9
-                    ..strokeJoin = StrokeJoin.round
-                    ..color = Colors.white,
-                ),
-              ),
-              Text(
-                slide.big,
-                style: TextStyle(
-                  fontFamily: fontDisplay,
-                  fontSize: bigSize,
-                  height: 1.05,
-                  letterSpacing: -.5,
-                  color: ink,
-                ),
-              ),
-            ],
+          child: Text(
+            slide.big,
+            style: TextStyle(
+              fontFamily: fontDisplay,
+              fontSize: bigSize,
+              height: 1.02,
+              letterSpacing: -.6,
+              color: ink,
+            ),
           ),
         ),
         const SizedBox(height: 5),

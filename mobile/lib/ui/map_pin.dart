@@ -2089,7 +2089,10 @@ Future<void> showClusterSpotsSheet(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('${groups.length} spot di area ini', style: display(24)),
+            Text(
+              '${groups.length} spot di area ini',
+              style: display(24, color: inkOf(sheetContext)),
+            ),
             const SizedBox(height: 10),
             Flexible(
               child: ListView.separated(
@@ -2108,9 +2111,9 @@ Future<void> showClusterSpotsSheet(
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: pale,
+                        color: surface2Of(sheetContext),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: line),
+                        border: Border.all(color: lineOf(sheetContext)),
                       ),
                       child: Row(
                         children: [
@@ -2138,7 +2141,10 @@ Future<void> showClusterSpotsSheet(
                                   formatPlaceLabel(spot.title),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: title.copyWith(fontSize: 15),
+                                  style: title.copyWith(
+                                    fontSize: 15,
+                                    color: inkOf(sheetContext),
+                                  ),
                                 ),
                                 Text(
                                   group.indices.length > 1
@@ -2146,17 +2152,19 @@ Future<void> showClusterSpotsSheet(
                                       : spot.city,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: small,
+                                  style: small.copyWith(
+                                    color: mutedOf(sheetContext),
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                           Transform.flip(
                             flipX: true,
-                            child: const SpotIcon(
+                            child: SpotIcon(
                               Glyph.back,
                               size: 16,
-                              color: muted,
+                              color: mutedOf(sheetContext),
                               tint: false,
                             ),
                           ),

@@ -1622,9 +1622,9 @@ class _EntryTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardOf(context),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: line),
+          border: Border.all(color: lineOf(context)),
           boxShadow: surfaceShadow,
         ),
         child: Row(
@@ -1656,13 +1656,16 @@ class _EntryTile extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _tileTitle,
+                    style: _tileTitle.copyWith(color: inkOf(context)),
                   ),
                   Text(
                     sub,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: small.copyWith(fontSize: 12.5),
+                    style: small.copyWith(
+                      fontSize: 12.5,
+                      color: mutedOf(context),
+                    ),
                   ),
                 ],
               ),
@@ -1670,10 +1673,10 @@ class _EntryTile extends StatelessWidget {
             if (onTap != null)
               Transform.rotate(
                 angle: 3.1416,
-                child: const SpotIcon(
+                child: SpotIcon(
                   Glyph.back,
                   size: 20,
-                  color: muted,
+                  color: mutedOf(context),
                   tint: false,
                 ),
               ),

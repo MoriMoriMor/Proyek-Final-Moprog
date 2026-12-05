@@ -50,17 +50,21 @@ const glassFill = Colors.white;
 const glassStrong = Colors.white;
 const glassBorder = line;
 const darkGlassFill = Color(0xFF18223D);
-const darkGlassBorder = Color(0xFF2B3960);
-const darkBg = Color(0xFF0E1529);
-const darkCard = Color(0xFF18223D);
-const darkMuted = Color(0xFFA0AECB);
+const darkGlassBorder = Color(0xFF2D3C66);
+const darkBg = Color(0xFF0C1224);
+const darkCard = Color(0xFF16203A);
+const darkSurface2 = Color(0xFF212E52);
+const darkInk = Color(0xFFF4F7FF);
+const darkMuted = Color(0xFFB4C2E2);
 
 bool isDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
 Color bgOf(BuildContext context) => isDark(context) ? darkBg : pale;
 Color cardOf(BuildContext context) => isDark(context) ? darkCard : Colors.white;
-Color inkOf(BuildContext context) => isDark(context) ? Colors.white : ink;
+Color surface2Of(BuildContext context) =>
+    isDark(context) ? darkSurface2 : pale;
+Color inkOf(BuildContext context) => isDark(context) ? darkInk : ink;
 Color mutedOf(BuildContext context) => isDark(context) ? darkMuted : muted;
 Color lineOf(BuildContext context) =>
     isDark(context) ? darkGlassBorder : line;
@@ -279,23 +283,80 @@ ThemeData spotsDarkTheme() {
     brightness: Brightness.dark,
     fontFamily: fontBody,
     scaffoldBackgroundColor: darkBg,
-    colorScheme: ColorScheme.fromSeed(
-      brightness: Brightness.dark,
-      seedColor: piko,
-      primary: piko,
+    colorScheme: const ColorScheme.dark(
+      primary: Color(0xFF6A92FF),
+      onPrimary: Colors.white,
       secondary: coral,
+      onSecondary: Colors.white,
       surface: darkCard,
+      onSurface: darkInk,
+      surfaceContainerHighest: darkSurface2,
+      outline: darkGlassBorder,
+      error: Color(0xFFFF7A8F),
     ),
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(
-      bodyColor: Colors.white,
-      displayColor: Colors.white,
+      bodyColor: darkInk,
+      displayColor: darkInk,
+    ),
+    iconTheme: const IconThemeData(color: darkInk),
+    dividerTheme: const DividerThemeData(color: darkGlassBorder, thickness: 1),
+    listTileTheme: const ListTileThemeData(
+      textColor: darkInk,
+      iconColor: darkInk,
+      subtitleTextStyle: TextStyle(
+        fontFamily: fontBody,
+        color: darkMuted,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: darkCard,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: const TextStyle(
+        fontFamily: fontBody,
+        color: darkInk,
+        fontSize: 20,
+        fontWeight: FontWeight.w900,
+      ),
+      contentTextStyle: const TextStyle(
+        fontFamily: fontBody,
+        color: darkMuted,
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: const BorderSide(color: darkGlassBorder),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: const Color(0xFF88AEFF),
+        textStyle: const TextStyle(
+          fontFamily: fontBody,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: darkSurface2,
+      selectedColor: piko,
+      labelStyle: const TextStyle(
+        fontFamily: fontBody,
+        color: darkInk,
+        fontWeight: FontWeight.w800,
+      ),
+      side: const BorderSide(color: darkGlassBorder),
     ),
     splashFactory: InkSparkle.splashFactory,
+    splashColor: Colors.white.withValues(alpha: .10),
+    highlightColor: Colors.white.withValues(alpha: .06),
     appBarTheme: const AppBarTheme(
       backgroundColor: darkBg,
-      foregroundColor: Colors.white,
+      foregroundColor: darkInk,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -303,7 +364,7 @@ ThemeData spotsDarkTheme() {
     tooltipTheme: TooltipThemeData(
       waitDuration: const Duration(milliseconds: 500),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: darkInk,
         borderRadius: BorderRadius.circular(12),
       ),
       textStyle: const TextStyle(
@@ -318,7 +379,7 @@ ThemeData spotsDarkTheme() {
       contentTextStyle: const TextStyle(
         fontFamily: fontBody,
         fontWeight: FontWeight.w800,
-        color: Colors.white,
+        color: darkInk,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
@@ -331,10 +392,12 @@ ThemeData spotsDarkTheme() {
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(color: piko),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: Color(0xFF6A92FF),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: darkCard,
+      fillColor: darkSurface2,
       hintStyle: const TextStyle(color: darkMuted, fontWeight: FontWeight.w600),
       labelStyle: const TextStyle(color: darkMuted, fontWeight: FontWeight.w700),
       floatingLabelStyle: const TextStyle(
@@ -352,7 +415,7 @@ ThemeData spotsDarkTheme() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: piko, width: 2),
+        borderSide: const BorderSide(color: Color(0xFF6A92FF), width: 2),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
     ),

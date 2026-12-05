@@ -138,6 +138,7 @@ class MarketTab extends StatefulWidget {
 
 class _MarketTabState extends State<MarketTab> {
   final search = TextEditingController();
+  final _scroll = ScrollController();
   String? category;
   List<Store> stores = [];
   List<Product> featured = [];
@@ -154,6 +155,17 @@ class _MarketTabState extends State<MarketTab> {
   void didUpdateWidget(covariant MarketTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refreshTick != widget.refreshTick) {
+      if (_scroll.hasClients) {
+        if (calm(context)) {
+          _scroll.jumpTo(0);
+        } else {
+          _scroll.animateTo(
+            0,
+            duration: motionPage,
+            curve: easyEaseCurve,
+          );
+        }
+      }
       load();
     }
   }
@@ -161,6 +173,7 @@ class _MarketTabState extends State<MarketTab> {
   @override
   void dispose() {
     search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -257,6 +270,7 @@ class _MarketTabState extends State<MarketTab> {
           onRefresh: load,
           child: CustomScrollView(
             key: const PageStorageKey('market-feed'),
+            controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(
@@ -351,8 +365,11 @@ class _MarketTabState extends State<MarketTab> {
                           trailing: loading
                               ? null
                               : Pill(
-                                  color: const Color(0xFFEDF1FF),
-                                  child: Text('${stores.length}'),
+                                  color: surface2Of(context),
+                                  child: Text(
+                                    '${stores.length}',
+                                    style: TextStyle(color: inkOf(context)),
+                                  ),
                                 ),
                         ),
                         if (error != null) Notice(error!, onRetry: load),
@@ -517,9 +534,9 @@ class _FeaturedProduct extends StatelessWidget {
       width: 156,
       padding: const EdgeInsets.all(7),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardOf(context),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: line),
+        border: Border.all(color: lineOf(context)),
         boxShadow: surfaceShadow,
       ),
       child: Column(
@@ -543,13 +560,16 @@ class _FeaturedProduct extends StatelessWidget {
                   product.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: title.copyWith(fontSize: 14),
+                  style: title.copyWith(fontSize: 14, color: inkOf(context)),
                 ),
                 Text(
                   product.storeName ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: small.copyWith(fontSize: 11.5),
+                  style: small.copyWith(
+                    fontSize: 11.5,
+                    color: mutedOf(context),
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -589,9 +609,9 @@ class StoreCard extends StatelessWidget {
         width: compactWidth,
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardOf(context),
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: line),
+          border: Border.all(color: lineOf(context)),
           boxShadow: surfaceShadow,
         ),
         child: Row(
@@ -631,14 +651,20 @@ class StoreCard extends StatelessWidget {
                     store.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: title.copyWith(fontSize: 16.5),
+                    style: title.copyWith(
+                      fontSize: 16.5,
+                      color: inkOf(context),
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     store.address,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: small.copyWith(fontSize: 12.5),
+                    style: small.copyWith(
+                      fontSize: 12.5,
+                      color: mutedOf(context),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -647,7 +673,7 @@ class StoreCard extends StatelessWidget {
                     children: [
                       _Badge(
                         store.onlineOrders ? 'Pesan online' : 'Beli di lokasi',
-                        store.onlineOrders ? mint : muted,
+                        store.onlineOrders ? mint : mutedOf(context),
                       ),
                       if (store.onlineOrders && store.delivery)
                         const _Badge('Bisa kirim', piko),
@@ -659,10 +685,10 @@ class StoreCard extends StatelessWidget {
             const SizedBox(width: 4),
             Transform.rotate(
               angle: 3.1416,
-              child: const SpotIcon(
+              child: SpotIcon(
                 Glyph.back,
                 size: 20,
-                color: muted,
+                color: mutedOf(context),
                 tint: false,
               ),
             ),

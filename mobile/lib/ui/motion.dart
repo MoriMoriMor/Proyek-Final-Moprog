@@ -23,6 +23,25 @@ const activationKeys = <ShortcutActivator, Intent>{
 Duration motionTime(BuildContext context, Duration duration) =>
     calm(context) ? Duration.zero : duration;
 
+/// Menyebarkan status tekan ke ikon dan elemen anak di dalam tombol agar ikut bereaksi.
+class PressFeedback extends InheritedWidget {
+  const PressFeedback({
+    super.key,
+    required this.pressed,
+    required super.child,
+  });
+
+  final bool pressed;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PressFeedback>()?.pressed ??
+      false;
+
+  @override
+  bool updateShouldNotify(PressFeedback oldWidget) =>
+      oldWidget.pressed != pressed;
+}
+
 /// Tombol tebal dengan tepi bawah. Saat ditekan, mukanya turun menutup tepi.
 class Chunky extends StatefulWidget {
   const Chunky({
@@ -103,68 +122,78 @@ class _ChunkyState extends State<Chunky> {
                   widget.onTap!();
                 }
               : null,
-          child: AnimatedContainer(
+          child: AnimatedScale(
+            scale: calm(context) ? 1 : (down ? .965 : 1.0),
             duration: motionTime(context, motionQuick),
             curve: easyEaseCurve,
-            width: widget.expand ? double.infinity : null,
-            transform: Matrix4.translationValues(0, shift, 0),
-            padding: widget.padding,
-            foregroundDecoration: BoxDecoration(
-              borderRadius: radius,
-              border: focused ? Border.all(color: ink, width: 2) : null,
-            ),
-            decoration: BoxDecoration(
-              color: face,
-              gradient: enabled && widget.color == piko
-                  ? const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF62A2FF), Color(0xFF3B76F6)],
-                    )
-                  : enabled && widget.border == null
-                  ? LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color.lerp(face, Colors.white, .16)!,
-                        face,
-                      ],
-                    )
-                  : null,
-              borderRadius: radius,
-              border: widget.border == null
-                  ? (enabled
-                        ? Border.all(
-                            color: Colors.white.withValues(alpha: .34),
-                          )
-                        : null)
-                  : Border.all(color: widget.border!, width: 1.5),
-              boxShadow: enabled
-                  ? [
-                      BoxShadow(
-                        color: glow,
-                        blurRadius: down ? 8 : 18,
-                        offset: Offset(0, down ? 3 : 8),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: DefaultTextStyle.merge(
-              style: TextStyle(
-                color: enabled ? foregroundOn(face) : muted,
-                fontWeight: FontWeight.w900,
-                fontSize: 16,
-                letterSpacing: .2,
+            child: AnimatedContainer(
+              duration: motionTime(context, motionQuick),
+              curve: easyEaseCurve,
+              width: widget.expand ? double.infinity : null,
+              transform: Matrix4.translationValues(0, shift, 0),
+              padding: widget.padding,
+              foregroundDecoration: BoxDecoration(
+                borderRadius: radius,
+                border: focused
+                    ? Border.all(color: inkOf(context), width: 2)
+                    : null,
               ),
-              textAlign: TextAlign.center,
-              child: IconTheme.merge(
-                data: IconThemeData(
-                  color: enabled ? foregroundOn(face) : muted,
-                ),
-                child: Center(
-                  widthFactor: widget.expand ? null : 1,
-                  heightFactor: 1,
-                  child: widget.child,
+              decoration: BoxDecoration(
+                color: face,
+                gradient: enabled && widget.color == piko
+                    ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF62A2FF), Color(0xFF3B76F6)],
+                      )
+                    : enabled && widget.border == null
+                    ? LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color.lerp(face, Colors.white, .16)!,
+                          face,
+                        ],
+                      )
+                    : null,
+                borderRadius: radius,
+                border: widget.border == null
+                    ? (enabled
+                          ? Border.all(
+                              color: Colors.white.withValues(alpha: .34),
+                            )
+                          : null)
+                    : Border.all(color: widget.border!, width: 1.5),
+                boxShadow: enabled
+                    ? [
+                        BoxShadow(
+                          color: glow,
+                          blurRadius: down ? 8 : 18,
+                          offset: Offset(0, down ? 3 : 8),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: PressFeedback(
+                pressed: down,
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(
+                    color: enabled ? foregroundOn(face) : mutedOf(context),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                    letterSpacing: .2,
+                  ),
+                  textAlign: TextAlign.center,
+                  child: IconTheme.merge(
+                    data: IconThemeData(
+                      color: enabled ? foregroundOn(face) : mutedOf(context),
+                    ),
+                    child: Center(
+                      widthFactor: widget.expand ? null : 1,
+                      heightFactor: 1,
+                      child: widget.child,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -252,13 +281,16 @@ class _BouncyState extends State<Bouncy> {
                   : 1,
               duration: motionTime(context, motionQuick),
               curve: easyEaseCurve,
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: focused ? Border.all(color: blue, width: 2) : null,
+              child: PressFeedback(
+                pressed: down,
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: focused ? Border.all(color: blue, width: 2) : null,
+                  ),
+                  child: widget.child,
                 ),
-                child: widget.child,
               ),
             ),
           ),
@@ -386,7 +418,7 @@ class Bone extends StatelessWidget {
     width: width,
     height: height,
     decoration: BoxDecoration(
-      color: const Color(0xFFE9ECF7),
+      color: isDark(context) ? darkSurface2 : const Color(0xFFE9ECF7),
       borderRadius: BorderRadius.circular(radius),
     ),
   );

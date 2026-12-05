@@ -309,12 +309,58 @@ void main() {
     expect(find.text('Pengaturan'), findsOneWidget);
     expect(find.text('Mode gelap'), findsOneWidget);
     expect(find.text('Mode ringkas'), findsNothing);
+    expect(find.text('Admin Toko'), findsNothing);
+    expect(find.text('Masuk akun Admin (Demo)'), findsNothing);
     expect(find.text('Daftar blokir'), findsOneWidget);
     expect(find.text('Kurangi animasi'), findsOneWidget);
 
     await tester.tap(find.text('Mode gelap'));
     await tester.pump();
     expect(AppPreferences.instance.darkMode, isTrue);
+
+    // Pastikan ReelsView merespons refreshTick dengan kembali ke reel awal & memanggil onChanged.
+    var reelRefreshes = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        darkTheme: spotsDarkTheme(),
+        themeMode: ThemeMode.dark,
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: ReelsView(
+            spots: spots,
+            repo: repo,
+            refreshTick: 1,
+            onChanged: () => reelRefreshes++,
+            onOpenStore: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final pageView = tester.widget<PageView>(find.byType(PageView));
+    pageView.controller?.jumpToPage(1);
+    await tester.pump();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        darkTheme: spotsDarkTheme(),
+        themeMode: ThemeMode.dark,
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: ReelsView(
+            spots: spots,
+            repo: repo,
+            refreshTick: 2,
+            onChanged: () => reelRefreshes++,
+            onOpenStore: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(reelRefreshes, 1);
+    expect(pageView.controller?.page?.round(), 0);
+
     await AppPreferences.instance.setDarkMode(false);
 
     await tester.pumpWidget(const SizedBox());

@@ -177,6 +177,7 @@ class _SpotsShellState extends State<SpotsShell> {
   String? error;
   StreamSubscription<void>? authSubscription;
   Timer? debounce;
+  final _feedScroll = ScrollController();
   int request = 0;
   int _navRefreshSeq = 0;
 
@@ -261,6 +262,7 @@ class _SpotsShellState extends State<SpotsShell> {
     debounce?.cancel();
     search.dispose();
     carousel.dispose();
+    _feedScroll.dispose();
     mapController.dispose();
     super.dispose();
   }
@@ -367,8 +369,26 @@ class _SpotsShellState extends State<SpotsShell> {
   void chooseTab(int index) {
     if (index == tab) {
       HapticFeedback.selectionClick();
-      setState(() => _navRefreshSeq++);
-      if (index == 0 || index == 1 || index == 2) {
+      setState(() {
+        _navRefreshSeq++;
+        if (index == 2) {
+          focused = -1;
+          expandedClusterSpotId = null;
+          mapFilterOpen = false;
+        }
+      });
+      if ((index == 0 || index == 1) && _feedScroll.hasClients) {
+        if (calm(context)) {
+          _feedScroll.jumpTo(0);
+        } else {
+          _feedScroll.animateTo(
+            0,
+            duration: motionPage,
+            curve: easyEaseCurve,
+          );
+        }
+      }
+      if (index == 0 || index == 1 || index == 2 || index == 3) {
         refresh();
       }
       return;
@@ -501,6 +521,7 @@ class _SpotsShellState extends State<SpotsShell> {
       spots: spots,
       repo: repo,
       loading: loading,
+      refreshTick: _navRefreshSeq,
       initialIndex: spots.isEmpty ? 0 : reelStart.clamp(0, spots.length - 1),
       bottomInset: wide ? 0 : 72 + MediaQuery.paddingOf(context).bottom,
       onChanged: () => refresh(silent: true),
@@ -526,6 +547,7 @@ class _SpotsShellState extends State<SpotsShell> {
       edgeOffset: top,
       child: CustomScrollView(
         key: PageStorageKey('feed-$explore'),
+        controller: _feedScroll,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverToBoxAdapter(
@@ -540,7 +562,7 @@ class _SpotsShellState extends State<SpotsShell> {
                       _exploreHeader(wide)
                     else ...[
                       _topBar(wide),
-                      _greeting(),
+                      _greeting(wide),
                     ],
                     if (!explore || exploreMode == 0) ...[
                       const SizedBox(height: 12),
@@ -629,12 +651,21 @@ class _SpotsShellState extends State<SpotsShell> {
 
   Widget _cards(List<Spot> items, bool wide) => SliverLayoutBuilder(
     builder: (context, constraints) {
-      final columns = wide && constraints.crossAxisExtent >= 940 ? 2 : 1;
+      final columns = wide && constraints.crossAxisExtent >= 1220
+          ? 3
+          : wide && constraints.crossAxisExtent >= 860
+          ? 2
+          : 1;
       final contentWidth = math.min(
         constraints.crossAxisExtent,
-        columns == 2 ? 1100.0 : 600.0,
+        columns == 3
+            ? 1160.0
+            : columns == 2
+            ? 1040.0
+            : 580.0,
       );
-      final inset = (constraints.crossAxisExtent - contentWidth) / 2 + 16;
+      final inset = ((constraints.crossAxisExtent - contentWidth) / 2 + 16)
+          .clamp(16.0, 240.0);
       return SliverPadding(
         padding: EdgeInsets.symmetric(horizontal: inset),
         sliver: SliverList.builder(
@@ -687,9 +718,9 @@ class _SpotsShellState extends State<SpotsShell> {
                 margin: const EdgeInsets.only(bottom: 20),
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: glassStrong,
+                  color: cardOf(context),
                   borderRadius: BorderRadius.circular(32),
-                  border: Border.all(color: glassBorder),
+                  border: Border.all(color: lineOf(context)),
                 ),
                 child: const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -824,7 +855,7 @@ class _SpotsShellState extends State<SpotsShell> {
     ],
   );
 
-  Widget _greeting() {
+  Widget _greeting(bool wide) {
     final hour = DateTime.now().hour;
     final hello = hour < 11
         ? 'Pagi'
@@ -835,15 +866,25 @@ class _SpotsShellState extends State<SpotsShell> {
         : 'Malam';
     final name = repo.userId == null ? 'kamu' : repo.displayName;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+      padding: EdgeInsets.fromLTRB(20, wide ? 10 : 6, 20, 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$hello, $name!', style: small.copyWith(fontSize: 13.5)),
-          const SizedBox(height: 2),
+          Text(
+            '$hello, $name!',
+            style: small.copyWith(
+              fontSize: wide ? 14 : 13,
+              color: mutedOf(context),
+            ),
+          ),
+          const SizedBox(height: 3),
           Text(
             'Mau ke mana hari ini?',
-            style: display(26, height: 1.1),
+            style: display(
+              wide ? 30 : 26,
+              color: inkOf(context),
+              height: 1.08,
+            ),
           ),
         ],
       ),
@@ -1360,17 +1401,17 @@ class _DekatMascotState extends State<_DekatMascot> {
                 vertical: 5,
               ),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: cardOf(context),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: line),
+                border: Border.all(color: lineOf(context)),
                 boxShadow: surfaceShadow,
               ),
               child: Text(
                 _notes[_tapCount % _notes.length],
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 11.5,
-                  color: ink,
+                  color: inkOf(context),
                 ),
               ),
             ),
@@ -1496,17 +1537,23 @@ class _MapTypeDropdownList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = [allCategory, ...spotCategories];
+    final dark = isDark(context);
     return FrostedSurface(
       radius: 20,
-      fill: cardOf(context),
+      sigma: 16,
+      fill: cardOf(context).withValues(alpha: dark ? .82 : .90),
+      borderColor: (dark ? Colors.white : lineOf(context)).withValues(
+        alpha: dark ? .14 : .9,
+      ),
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 240, maxHeight: 340),
+        constraints: const BoxConstraints(maxWidth: 172, maxHeight: 340),
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final cat in items)
                   _MapTypeDropdownItem(
@@ -1535,13 +1582,19 @@ class _MapTypeDropdownItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDark(context);
     final fg = active ? foregroundOn(cat.color) : inkOf(context);
+    final iconColor = active
+        ? fg
+        : dark
+        ? Color.lerp(cat.color, Colors.white, .25)!
+        : edgeOf(cat.color);
     return Semantics(
       selected: active,
       button: true,
       label: cat.label,
       child: Bouncy(
-        scale: .98,
+        scale: .97,
         onTap: onTap,
         child: AnimatedContainer(
           duration: motionTime(context, motionQuick),
@@ -1556,12 +1609,12 @@ class _MapTypeDropdownItem extends StatelessWidget {
             children: [
               SpotIcon(
                 cat.glyph,
-                size: 19,
-                color: active ? fg : edgeOf(cat.color),
+                size: 18,
+                color: iconColor,
                 accent: cat.color,
                 tint: !active,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   cat.label,
@@ -1574,8 +1627,10 @@ class _MapTypeDropdownItem extends StatelessWidget {
                   ),
                 ),
               ),
-              if (active)
-                SpotIcon(Glyph.check, size: 15, color: fg, tint: false),
+              if (active) ...[
+                const SizedBox(width: 4),
+                SpotIcon(Glyph.check, size: 14, color: fg, tint: false),
+              ],
             ],
           ),
         ),
@@ -1655,68 +1710,75 @@ class _FloatingNav extends StatelessWidget {
   bool active(int index) => index == 0 ? (tab == 0 || tab == 1) : tab == index;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    minimum: const EdgeInsets.fromLTRB(22, 0, 22, 10),
-    child: FrostedSurface(
-      radius: 24,
-      sigma: 20,
-      dark: dark,
-      shadows: [
-        BoxShadow(
-          color: ink.withValues(alpha: dark ? .24 : .11),
-          blurRadius: 20,
-          offset: const Offset(0, 8),
+  Widget build(BuildContext context) {
+    final useDark = dark || isDark(context);
+    return SafeArea(
+      minimum: const EdgeInsets.fromLTRB(22, 0, 22, 10),
+      child: FrostedSurface(
+        radius: 24,
+        sigma: 22,
+        dark: useDark,
+        fill: (useDark ? darkGlassFill : Colors.white).withValues(
+          alpha: useDark ? .64 : .72,
         ),
-      ],
-      child: SizedBox(
-        height: 54,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Row(
-            children: [
-              for (final i in left)
-                Expanded(
-                  child: _NavItem(
-                    item: _tabs[i],
-                    active: active(i),
-                    dark: dark,
-                    onTap: () => onTab(i),
+        borderColor: Colors.white.withValues(alpha: useDark ? .14 : .78),
+        shadows: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: useDark ? .34 : .12),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+        child: SizedBox(
+          height: 54,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              children: [
+                for (final i in left)
+                  Expanded(
+                    child: _NavItem(
+                      item: _tabs[i],
+                      active: active(i),
+                      dark: useDark,
+                      onTap: () => onTab(i),
+                    ),
                   ),
-                ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Tooltip(
-                  message: 'Bagikan spot',
-                  child: Chunky(
-                    onTap: onCreate,
-                    color: piko,
-                    radius: 15,
-                    depth: 2,
-                    label: 'Bagikan spot',
-                    padding: const EdgeInsets.all(9),
-                    child: const SpotIcon(
-                      Glyph.plus,
-                      size: 20,
-                      color: Colors.white,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Tooltip(
+                    message: 'Bagikan spot',
+                    child: Chunky(
+                      onTap: onCreate,
+                      color: piko,
+                      radius: 15,
+                      depth: 2,
+                      label: 'Bagikan spot',
+                      padding: const EdgeInsets.all(9),
+                      child: const SpotIcon(
+                        Glyph.plus,
+                        size: 20,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              for (final i in right)
-                Expanded(
-                  child: _NavItem(
-                    item: _tabs[i],
-                    active: active(i),
-                    dark: dark,
-                    onTap: () => onTab(i),
+                for (final i in right)
+                  Expanded(
+                    child: _NavItem(
+                      item: _tabs[i],
+                      active: active(i),
+                      dark: useDark,
+                      onTap: () => onTab(i),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _NavItem extends StatelessWidget {
@@ -1732,7 +1794,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final idle = dark ? Colors.white60 : muted;
+    final idle = dark ? darkMuted : muted;
     final on = dark ? Colors.white : piko;
     return Semantics(
       selected: active,
@@ -1742,21 +1804,25 @@ class _NavItem extends StatelessWidget {
         message: item.label,
         child: Bouncy(
           onTap: onTap,
-          scale: .94,
+          scale: .91,
           child: AnimatedContainer(
             duration: motionTime(context, motionPage),
-            curve: motionCurve,
+            curve: easyEaseCurve,
             height: 40,
             margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: active
-                  ? (dark ? const Color(0xFF253257) : pale)
+                  ? (dark
+                        ? Colors.white.withValues(alpha: .16)
+                        : pale.withValues(alpha: .88))
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(14),
               border: active
                   ? Border.all(
-                      color: dark ? darkGlassBorder : line,
+                      color: dark
+                          ? Colors.white.withValues(alpha: .20)
+                          : line.withValues(alpha: .85),
                       width: 1.1,
                     )
                   : null,
@@ -1765,7 +1831,7 @@ class _NavItem extends StatelessWidget {
               key: ValueKey(active),
               tween: Tween(begin: active ? 0 : 1, end: 1),
               duration: motionTime(context, motionPage),
-              curve: motionCurve,
+              curve: easyEaseCurve,
               builder: (_, v, child) => Transform.scale(
                 scale: active ? .92 + v * .08 : 1,
                 child: child,
@@ -1798,131 +1864,173 @@ class _SideRail extends StatelessWidget {
   final VoidCallback onCreate;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
-      child: SizedBox(
-        width: 244,
-        child: FrostedSurface(
-          radius: 30,
-          fill: cardOf(context),
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-          shadows: [
-            BoxShadow(
-              color: ink.withValues(alpha: .09),
-              blurRadius: 28,
-              offset: const Offset(0, 10),
-            ),
-          ],
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 18),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: SvgPicture.asset('assets/logo.svg', height: 34),
-                  ),
-                ),
-              ),
-              for (final item in _tabs)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 5),
-                  child: Semantics(
-                    selected: tab == item.index,
-                    button: true,
-                    child: Bouncy(
-                      scale: .97,
-                      onTap: () => onTab(item.index),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 11,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: tab == item.index
-                              ? const LinearGradient(
-                                  colors: [
-                                    Color(0xFF62A2FF),
-                                  Color(0xFF3B76F6),
-                                  ],
-                                )
-                              : null,
-                          color: tab == item.index ? piko : Colors.transparent,
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: tab == item.index
-                              ? const [
-                                  BoxShadow(
-                                    color: Color(0x2B3B76F6),
-                                    blurRadius: 12,
-                                    offset: Offset(0, 5),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Row(
-                          children: [
-                            SpotIcon(
-                              item.glyph,
-                              size: 22,
-                              color: tab == item.index ? Colors.white : muted,
-                              accent: piko,
-                              tint: false,
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              item.label,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 15,
-                                color: tab == item.index ? Colors.white : ink,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 12),
-              Chunky(
-                onTap: onCreate,
-                color: piko,
-                radius: 99,
-                expand: true,
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SpotIcon(
-                      Glyph.plus,
-                      size: 20,
-                      color: Colors.white,
-                      tint: false,
-                    ),
-                    SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'Bagikan spot',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: SingleChildScrollView(child: RailExtras(repo: repo)),
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
+        child: SizedBox(
+          width: 248,
+          child: FrostedSurface(
+            radius: 30,
+            sigma: 20,
+            fill: cardOf(context).withValues(alpha: dark ? .72 : .80),
+            borderColor: Colors.white.withValues(alpha: dark ? .14 : .78),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+            shadows: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? .30 : .09),
+                blurRadius: 28,
+                offset: const Offset(0, 10),
               ),
             ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 14),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: dark
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    gradient: brandGradient,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const SpotIcon(
+                                    Glyph.pin,
+                                    size: 18,
+                                    color: Colors.white,
+                                    accent: yellow,
+                                  ),
+                                ),
+                                const SizedBox(width: 9),
+                                Text(
+                                  'spots.',
+                                  style: display(24, color: darkInk),
+                                ),
+                              ],
+                            )
+                          : SvgPicture.asset('assets/logo.svg', height: 34),
+                    ),
+                  ),
+                ),
+                Divider(height: 1, color: lineOf(context)),
+                const SizedBox(height: 12),
+                for (final item in _tabs)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Semantics(
+                      selected: tab == item.index,
+                      button: true,
+                      child: Bouncy(
+                        scale: .97,
+                        onTap: () => onTab(item.index),
+                        child: AnimatedContainer(
+                          duration: motionTime(context, motionPage),
+                          curve: easyEaseCurve,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: tab == item.index
+                                ? const LinearGradient(
+                                    colors: [
+                                      Color(0xFF62A2FF),
+                                      Color(0xFF3B76F6),
+                                    ],
+                                  )
+                                : null,
+                            color: tab == item.index
+                                ? piko
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: tab == item.index
+                                ? const [
+                                    BoxShadow(
+                                      color: Color(0x2B3B76F6),
+                                      blurRadius: 12,
+                                      offset: Offset(0, 5),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Row(
+                            children: [
+                              SpotIcon(
+                                item.glyph,
+                                size: 22,
+                                color: tab == item.index
+                                    ? Colors.white
+                                    : mutedOf(context),
+                                accent: piko,
+                                tint: false,
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                item.label,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 15,
+                                  color: tab == item.index
+                                      ? Colors.white
+                                      : inkOf(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                Chunky(
+                  onTap: onCreate,
+                  color: piko,
+                  radius: 99,
+                  expand: true,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SpotIcon(
+                        Glyph.plus,
+                        size: 20,
+                        color: Colors.white,
+                        tint: false,
+                      ),
+                      SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Bagikan spot',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Divider(height: 1, color: lineOf(context)),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: SingleChildScrollView(child: RailExtras(repo: repo)),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _RoundButton extends StatelessWidget {
@@ -1945,15 +2053,21 @@ class _RoundButton extends StatelessWidget {
       label: label,
       child: Bouncy(
         onTap: onTap,
+        scale: .91,
         child: FrostedSurface(
           radius: 99,
           sigma: 16,
-          fill: glassStrong,
+          fill: cardOf(context).withValues(alpha: .88),
           child: SizedBox(
             width: 44,
             height: 44,
             child: Center(
-              child: SpotIcon(glyph, size: 20, color: ink, accent: piko),
+              child: SpotIcon(
+                glyph,
+                size: 20,
+                color: inkOf(context),
+                accent: piko,
+              ),
             ),
           ),
         ),
@@ -2145,7 +2259,7 @@ class _MiniCard extends StatelessWidget {
                       ? 1
                       : 2,
                   overflow: TextOverflow.ellipsis,
-                  style: title.copyWith(fontSize: 16),
+                  style: title.copyWith(fontSize: 16, color: inkOf(context)),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -2156,7 +2270,7 @@ class _MiniCard extends StatelessWidget {
                   ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: small,
+                  style: small.copyWith(color: mutedOf(context)),
                 ),
                 const SizedBox(height: 6),
                 FittedBox(
@@ -2165,18 +2279,21 @@ class _MiniCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const SpotIcon(
+                      SpotIcon(
                         Glyph.heart,
                         size: 16,
-                        color: Color(0xFFB8455A),
+                        color: isDark(context)
+                            ? coral
+                            : const Color(0xFFB8455A),
                         accent: coral,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         compact(spot.likes),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 13,
+                          color: inkOf(context),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -2189,9 +2306,10 @@ class _MiniCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         compact(spot.comments),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 13,
+                          color: inkOf(context),
                         ),
                       ),
                     ],
@@ -2258,53 +2376,67 @@ class _InviteCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Bouncy(
-    scale: .97,
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFF1C7), Color(0xFFFFE0E6)],
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    return Bouncy(
+      scale: .97,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: dark
+                ? const [Color(0xFF282542), Color(0xFF352336)]
+                : const [Color(0xFFFFF1C7), Color(0xFFFFE0E6)],
+          ),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(
+            color: dark ? darkGlassBorder : const Color(0xFFFFD98A),
+            width: 2,
+          ),
         ),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFFFD98A), width: 2),
-      ),
-      child: Row(
-        children: [
-          const MascotCrew(
-            kinds: [MascotKind.mimi, MascotKind.piko, MascotKind.jojo],
-            size: 38,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Ajak squad-mu', style: title.copyWith(fontSize: 16)),
-                Text(
-                  'Kirim kartu undangan ke teman',
-                  style: small.copyWith(fontSize: 12.5),
-                ),
-              ],
+        child: Row(
+          children: [
+            const MascotCrew(
+              kinds: [MascotKind.mimi, MascotKind.piko, MascotKind.jojo],
+              size: 38,
             ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              color: ink,
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: const Text(
-              'Ajak',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ajak squad-mu',
+                    style: title.copyWith(fontSize: 16, color: inkOf(context)),
+                  ),
+                  Text(
+                    'Kirim kartu undangan ke teman',
+                    style: small.copyWith(
+                      fontSize: 12.5,
+                      color: mutedOf(context),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                color: dark ? piko : ink,
+                borderRadius: BorderRadius.circular(30),
+              ),
+              child: const Text(
+                'Ajak',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
