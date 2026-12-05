@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'motion.dart';
 import 'piko.dart';
@@ -1135,4 +1135,277 @@ class _ScrollRevealShellState extends State<ScrollRevealShell>
       ],
     );
   }
+}
+
+/// Wadah ikon konsentris: sudut dalam selalu `outerRadius - padding`
+/// agar lengkungan ikon dan pembungkusnya sejalan secara optik.
+class ConcentricIcon extends StatelessWidget {
+  const ConcentricIcon({
+    super.key,
+    required this.glyph,
+    required this.tone,
+    this.size = 40,
+    this.iconSize = 18,
+    this.outerRadius = radiusControl,
+    this.padding = 4,
+    this.fillAlpha = .14,
+    this.foreground,
+    this.filled = false,
+  });
+
+  final Glyph glyph;
+  final Color tone;
+  final double size;
+  final double iconSize;
+  final double outerRadius;
+  final double padding;
+  final double fillAlpha;
+  final Color? foreground;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = innerRadius(outerRadius, padding);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: filled ? tone : tone.withValues(alpha: fillAlpha),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      alignment: Alignment.center,
+      child: SpotIcon(
+        glyph,
+        size: iconSize,
+        color: foreground ?? (filled ? Colors.white : tone),
+        tint: false,
+      ),
+    );
+  }
+}
+
+class SpotsSegment<T> {
+  const SpotsSegment({required this.value, required this.label, this.glyph});
+  final T value;
+  final String label;
+  final Glyph? glyph;
+}
+
+/// Kontrol bersegmen tunggal dengan indikator geser untuk mengganti mode/filter
+/// tanpa memecah tampilan menjadi deretan banyak pill.
+class SpotsSegmentedControl<T> extends StatelessWidget {
+  const SpotsSegmentedControl({
+    super.key,
+    required this.segments,
+    required this.value,
+    required this.onChanged,
+    this.compact = false,
+    this.accent = coral,
+  });
+
+  final List<SpotsSegment<T>> segments;
+  final T value;
+  final ValueChanged<T> onChanged;
+  final bool compact;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    assert(segments.isNotEmpty);
+    final selectedIndex = segments
+        .indexWhere((s) => s.value == value)
+        .clamp(0, segments.length - 1);
+    final outer = compact ? radiusControl : 16.0;
+    const pad = 4.0;
+    final thumbRadius = innerRadius(outer, pad);
+    final height = compact ? 38.0 : 44.0;
+
+    return Container(
+      height: height,
+      padding: const EdgeInsets.all(pad),
+      decoration: BoxDecoration(
+        color: surface2Of(context),
+        borderRadius: BorderRadius.circular(outer),
+        border: Border.all(color: lineOf(context)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final count = segments.length;
+          final slotWidth = constraints.maxWidth / count;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: motionTime(context, motionPage),
+                curve: motionCurve,
+                left: slotWidth * selectedIndex,
+                top: 0,
+                bottom: 0,
+                width: slotWidth,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: cardOf(context),
+                    borderRadius: BorderRadius.circular(thumbRadius),
+                    border: Border.all(
+                      color: isDark(context)
+                          ? Colors.white.withValues(alpha: .08)
+                          : lineOf(context),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: isDark(context) ? .28 : .06,
+                        ),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (final seg in segments)
+                    Expanded(
+                      child: Bouncy(
+                        scale: .97,
+                        onTap: () {
+                          if (seg.value != value) {
+                            HapticFeedback.selectionClick();
+                            onChanged(seg.value);
+                          }
+                        },
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (seg.glyph != null) ...[
+                                  SpotIcon(
+                                    seg.glyph!,
+                                    size: compact ? 14 : 15,
+                                    color: seg.value == value
+                                        ? accent
+                                        : mutedOf(context),
+                                    tint: false,
+                                  ),
+                                  const SizedBox(width: 5),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    seg.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: small.copyWith(
+                                      fontSize: compact ? 12.2 : 13.0,
+                                      fontWeight: seg.value == value
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: seg.value == value
+                                          ? inkOf(context)
+                                          : mutedOf(context),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class SpotsOverflowItem<T> {
+  const SpotsOverflowItem({
+    required this.value,
+    required this.label,
+    required this.glyph,
+    this.destructive = false,
+  });
+
+  final T value;
+  final String label;
+  final Glyph glyph;
+  final bool destructive;
+}
+
+/// Tombol menu luapan (`...`) untuk aksi sekunder/jarang dipakai.
+class SpotsOverflowMenu<T> extends StatelessWidget {
+  const SpotsOverflowMenu({
+    super.key,
+    required this.items,
+    required this.onSelected,
+    this.tooltip = 'Opsi lainnya',
+    this.size = 40,
+  });
+
+  final List<SpotsOverflowItem<T>> items;
+  final ValueChanged<T> onSelected;
+  final String tooltip;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<T>(
+    tooltip: tooltip,
+    onSelected: (v) {
+      HapticFeedback.selectionClick();
+      onSelected(v);
+    },
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radiusControl + 2),
+      side: BorderSide(color: lineOf(context)),
+    ),
+    color: cardOf(context),
+    itemBuilder: (context) => [
+      for (final item in items)
+        PopupMenuItem<T>(
+          value: item.value,
+          child: Row(
+            children: [
+              SpotIcon(
+                item.glyph,
+                size: 16,
+                color: item.destructive ? danger : inkOf(context),
+                tint: false,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                item.label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: item.destructive ? danger : inkOf(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: surface2Of(context),
+        borderRadius: BorderRadius.circular(radiusControl),
+        border: Border.all(color: lineOf(context)),
+      ),
+      alignment: Alignment.center,
+      child: SpotIcon(
+        Glyph.more,
+        size: 18,
+        color: inkOf(context),
+        tint: false,
+      ),
+    ),
+  );
 }

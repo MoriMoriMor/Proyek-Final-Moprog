@@ -212,7 +212,7 @@ class _SpotCardState extends State<SpotCard>
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: cardOf(context),
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(radiusCard),
           border: Border.all(color: lineOf(context), width: 1.4),
           boxShadow: surfaceShadow,
         ),
@@ -220,7 +220,7 @@ class _SpotCardState extends State<SpotCard>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(25),
+              borderRadius: BorderRadius.circular(innerRadius(radiusCard, 8)),
               child: Stack(
                 children: [
                   Hero(
@@ -1048,37 +1048,8 @@ class _SpotDetailState extends State<SpotDetail> {
                   onTap: () => Navigator.maybePop(context),
                 ),
               ),
-              if (mine)
-                Positioned(
-                  right: 128,
-                  top: MediaQuery.paddingOf(context).top + 10,
-                  child: GlassButton(
-                    glyph: Glyph.pencil,
-                    label: 'Kelola spot',
-                    onTap: ownerMenu,
-                  ),
-                )
-              else
-                Positioned(
-                  right: 128,
-                  top: MediaQuery.paddingOf(context).top + 10,
-                  child: GlassButton(
-                    glyph: Glyph.flag,
-                    label: 'Laporkan atau blokir',
-                    onTap: guestMenu,
-                  ),
-                ),
               Positioned(
-                right: 72,
-                top: MediaQuery.paddingOf(context).top + 10,
-                child: GlassButton(
-                  glyph: Glyph.share,
-                  label: 'Bagikan',
-                  onTap: () => shareSpot(context, widget.repo, spot),
-                ),
-              ),
-              Positioned(
-                right: 16,
+                right: 64,
                 top: MediaQuery.paddingOf(context).top + 10,
                 child: ListenableBuilder(
                   listenable: reactions,
@@ -1103,6 +1074,42 @@ class _SpotDetailState extends State<SpotDetail> {
                       }
                     },
                   ),
+                ),
+              ),
+              Positioned(
+                right: 16,
+                top: MediaQuery.paddingOf(context).top + 10,
+                child: SpotsOverflowMenu<String>(
+                  size: 40,
+                  items: [
+                    const SpotsOverflowItem(
+                      value: 'share',
+                      label: 'Bagikan spot',
+                      glyph: Glyph.share,
+                    ),
+                    if (mine)
+                      const SpotsOverflowItem(
+                        value: 'manage',
+                        label: 'Kelola spot',
+                        glyph: Glyph.pencil,
+                      )
+                    else
+                      const SpotsOverflowItem(
+                        value: 'moderate',
+                        label: 'Laporkan / blokir',
+                        glyph: Glyph.flag,
+                        destructive: true,
+                      ),
+                  ],
+                  onSelected: (action) {
+                    if (action == 'share') {
+                      shareSpot(context, widget.repo, spot);
+                    } else if (action == 'manage') {
+                      ownerMenu();
+                    } else if (action == 'moderate') {
+                      guestMenu();
+                    }
+                  },
                 ),
               ),
             ],
@@ -2308,98 +2315,29 @@ class _AuthSheetState extends State<AuthSheet> {
                         ],
                       ),
                       const SizedBox(height: 18),
-                      // Kapsul pemilih Masuk / Daftar bergaya Recenter
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: cardOf(context).withValues(alpha: .9),
-                          borderRadius: BorderRadius.circular(99),
-                          border: Border.all(
-                            color: lineOf(context),
-                            width: 1.5,
+                      SpotsSegmentedControl<bool>(
+                        accent: blue,
+                        value: register,
+                        onChanged: (isReg) {
+                          if (busy || register == isReg) return;
+                          setState(() {
+                            register = isReg;
+                            error = null;
+                            info = null;
+                          });
+                        },
+                        segments: const [
+                          SpotsSegment(
+                            value: false,
+                            label: 'Masuk',
+                            glyph: Glyph.sparkle,
                           ),
-                          boxShadow: surfaceShadow,
-                        ),
-                        child: Row(
-                          children: [
-                            for (final (isReg, label, glyph) in [
-                              (false, 'Masuk', Glyph.sparkle),
-                              (true, 'Daftar', Glyph.face),
-                            ])
-                              Expanded(
-                                child: Semantics(
-                                  selected: register == isReg,
-                                  button: true,
-                                  child: Bouncy(
-                                    scale: .98,
-                                    onTap: busy
-                                        ? null
-                                        : () => setState(() {
-                                            register = isReg;
-                                            error = null;
-                                            info = null;
-                                          }),
-                                    child: AnimatedContainer(
-                                      duration: motionTime(context, motionPage),
-                                      curve: motionCurve,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
-                                        horizontal: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        gradient: register == isReg
-                                            ? const LinearGradient(
-                                                colors: [
-                                                  Color(0xFF69A8FF),
-                                                  Color(0xFF3E7BF6),
-                                                ],
-                                              )
-                                            : null,
-                                        borderRadius: BorderRadius.circular(99),
-                                        boxShadow: register == isReg
-                                            ? const [
-                                                BoxShadow(
-                                                  color: Color(0x333E7BF6),
-                                                  blurRadius: 12,
-                                                  offset: Offset(0, 4),
-                                                ),
-                                              ]
-                                            : null,
-                                      ),
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            SpotIcon(
-                                              glyph,
-                                              size: 16,
-                                              color: register == isReg
-                                                  ? Colors.white
-                                                  : inkOf(context),
-                                              tint: false,
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              label,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 14,
-                                                color: register == isReg
-                                                    ? Colors.white
-                                                    : inkOf(context),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                          SpotsSegment(
+                            value: true,
+                            label: 'Daftar',
+                            glyph: Glyph.face,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       // Kartu formulir bersih dengan tepi kaca

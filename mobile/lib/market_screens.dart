@@ -141,7 +141,7 @@ class _MarketTabState extends State<MarketTab> {
   final _scroll = ScrollController();
   String? category;
   List<Store> stores = [];
-  List<Product> featured = [];
+  Map<String, List<Product>> storeProducts = {};
   bool loading = true;
   String? error;
 
@@ -185,12 +185,12 @@ class _MarketTabState extends State<MarketTab> {
     try {
       final results = await Future.wait([
         widget.repo.stores(query: search.text, category: category),
-        if (featured.isEmpty) widget.repo.featuredProducts(),
+        widget.repo.activeStoreProducts(),
       ]);
       if (!mounted) return;
       setState(() {
         stores = results[0] as List<Store>;
-        if (results.length > 1) featured = results[1] as List<Product>;
+        storeProducts = results[1] as Map<String, List<Product>>;
       });
     } catch (e) {
       if (mounted) setState(() => error = friendlyError(e));
@@ -241,8 +241,6 @@ class _MarketTabState extends State<MarketTab> {
             Row(
               children: [
                 Expanded(child: _searchField()),
-                const SizedBox(width: 8),
-                CartButton(repo: widget.repo),
                 if (widget.onOpenProfile != null) ...[
                   const SizedBox(width: 8),
                   GlassButton(
@@ -288,29 +286,21 @@ class _MarketTabState extends State<MarketTab> {
                               Expanded(
                                 child: Rise(
                                   child: Text(
-                                    'Market',
-                                    style: display(36, color: inkOf(context)),
+                                    'Etalase Toko',
+                                    style: display(34, color: inkOf(context)),
                                   ),
                                 ),
                               ),
-                              CartButton(repo: widget.repo),
-                              if (widget.onOpenProfile != null) ...[
-                                const SizedBox(width: 8),
+                              if (widget.onOpenProfile != null)
                                 GlassButton(
                                   glyph: Glyph.face,
                                   label: 'Profil',
                                   onTap: widget.onOpenProfile!,
                                 ),
-                              ],
                             ],
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Rise(index: 1, child: _promo()),
-                        ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: _searchField(),
@@ -324,44 +314,8 @@ class _MarketTabState extends State<MarketTab> {
                             load();
                           },
                         ),
-                        if (featured.isNotEmpty) ...[
-                          SectionTitle(
-                            'Lagi laris',
-                            trailing: const SpotIcon(
-                              Glyph.fire,
-                              size: 28,
-                              color: Color(0xFFD9541E),
-                              accent: Color(0xFFFFB648),
-                            ),
-                          ),
-                          SizedBox(
-                            height: 222,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              clipBehavior: Clip.none,
-                              itemCount: featured.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(width: 12),
-                              itemBuilder: (context, i) => Rise(
-                                index: i,
-                                child: _FeaturedProduct(
-                                  product: featured[i],
-                                  repo: widget.repo,
-                                  onTap: () => openStore(
-                                    context,
-                                    widget.repo,
-                                    featured[i].storeId,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
                         SectionTitle(
-                          'Toko',
+                          'Barang dari toko',
                           trailing: loading
                               ? null
                               : Pill(
@@ -427,6 +381,13 @@ class _MarketTabState extends State<MarketTab> {
                                           index: row,
                                           child: StoreCard(
                                             store: stores[row * columns + col],
+                                            repo: widget.repo,
+                                            products:
+                                                storeProducts[stores[row *
+                                                                columns +
+                                                            col]
+                                                        .id] ??
+                                                const [],
                                             onTap: () => openStore(
                                               context,
                                               widget.repo,
@@ -452,140 +413,6 @@ class _MarketTabState extends State<MarketTab> {
       ),
     );
   }
-
-  Widget _promo() => Container(
-    constraints: const BoxConstraints(minHeight: 132),
-    width: double.infinity,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(30),
-      gradient: brandGradient,
-      boxShadow: surfaceShadow,
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: Stack(
-      children: [
-        Positioned(
-          right: 4,
-          bottom: 4,
-          child: Transform.rotate(
-            angle: .1,
-            child: const Piko(
-              size: 112,
-              mood: PikoMood.wink,
-              kind: MascotKind.tote,
-              wave: true,
-            ),
-          ),
-        ),
-        Positioned(
-          right: 108,
-          top: 14,
-          child: Transform.rotate(
-            angle: -.2,
-            child: const SpotIcon(
-              Glyph.bag,
-              size: 40,
-              color: Colors.white,
-              accent: yellow,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(22, 20, 132, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Jajan dari\nspot favorit',
-                style: display(26, color: Colors.white),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Pesan online atau ambil di tempat.',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _FeaturedProduct extends StatelessWidget {
-  const _FeaturedProduct({
-    required this.product,
-    required this.repo,
-    required this.onTap,
-  });
-  final Product product;
-  final SpotsRepository repo;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Bouncy(
-    onTap: onTap,
-    child: Container(
-      width: 156,
-      padding: const EdgeInsets.all(7),
-      decoration: BoxDecoration(
-        color: cardOf(context),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: lineOf(context)),
-        boxShadow: surfaceShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: SizedBox(
-              height: 118,
-              width: double.infinity,
-              child: ProductImage(product: product, repo: repo),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: title.copyWith(fontSize: 14, color: inkOf(context)),
-                ),
-                Text(
-                  product.storeName ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: small.copyWith(
-                    fontSize: 11.5,
-                    color: mutedOf(context),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  rupiah(product.price),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFFD9541E),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 class StoreCard extends StatelessWidget {
@@ -594,104 +421,193 @@ class StoreCard extends StatelessWidget {
     required this.store,
     required this.onTap,
     this.compactWidth,
+    this.products = const [],
+    this.repo,
   });
   final Store store;
   final VoidCallback onTap;
   final double? compactWidth;
+  final List<Product> products;
+  final SpotsRepository? repo;
 
   @override
   Widget build(BuildContext context) {
     final category = marketCategoryOf(store.category);
+    final showcase = products.take(4).toList();
     return Bouncy(
       scale: .97,
       onTap: onTap,
       child: Container(
         width: compactWidth,
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: cardOf(context),
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(radiusCard),
           border: Border.all(color: lineOf(context)),
           boxShadow: surfaceShadow,
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: SizedBox.square(
-                dimension: 84,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        category.color.withValues(alpha: .22),
-                        category.color.withValues(alpha: .5),
-                      ],
-                    ),
+            Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(
+                    innerRadius(radiusCard, 10),
                   ),
-                  child: Center(
-                    child: Mascot(
-                      kind: category.mascot,
-                      size: 60,
-                      bounce: false,
-                      interactive: false,
+                  child: SizedBox.square(
+                    dimension: 72,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            category.color.withValues(alpha: .20),
+                            category.color.withValues(alpha: .46),
+                          ],
+                        ),
+                      ),
+                      child: Center(
+                        child: Mascot(
+                          kind: category.mascot,
+                          size: 52,
+                          bounce: false,
+                          interactive: false,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    store.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: title.copyWith(
-                      fontSize: 16.5,
-                      color: inkOf(context),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    store.address,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: small.copyWith(
-                      fontSize: 12.5,
-                      color: mutedOf(context),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _Badge(
-                        store.onlineOrders ? 'Pesan online' : 'Beli di lokasi',
-                        store.onlineOrders ? mint : mutedOf(context),
+                      Text(
+                        store.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: title.copyWith(
+                          fontSize: 16,
+                          color: inkOf(context),
+                        ),
                       ),
-                      if (store.onlineOrders && store.delivery)
-                        const _Badge('Bisa kirim', piko),
+                      const SizedBox(height: 2),
+                      Text(
+                        store.address,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: small.copyWith(
+                          fontSize: 12,
+                          color: mutedOf(context),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _Badge(
+                        showcase.isEmpty
+                            ? category.label
+                            : '${products.length} barang dijual',
+                        category.color,
+                      ),
                     ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 4),
+                Transform.rotate(
+                  angle: 3.1416,
+                  child: SpotIcon(
+                    Glyph.back,
+                    size: 18,
+                    color: mutedOf(context),
+                    tint: false,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 4),
-            Transform.rotate(
-              angle: 3.1416,
-              child: SpotIcon(
-                Glyph.back,
-                size: 20,
-                color: mutedOf(context),
-                tint: false,
+            if (showcase.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 76,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: showcase.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    final item = showcase[i];
+                    return Container(
+                      width: 168,
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: surface2Of(context),
+                        borderRadius: BorderRadius.circular(radiusControl),
+                        border: Border.all(color: lineOf(context)),
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              innerRadius(radiusControl, 6),
+                            ),
+                            child: SizedBox.square(
+                              dimension: 58,
+                              child: repo != null
+                                  ? ProductImage(product: item, repo: repo!)
+                                  : DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: category.color.withValues(
+                                          alpha: .16,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: SpotIcon(
+                                          Glyph.bag,
+                                          size: 20,
+                                          color: category.color,
+                                          tint: false,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: small.copyWith(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: inkOf(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  rupiah(item.price),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: small.copyWith(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: coral,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -786,37 +702,128 @@ class _StorePageState extends State<StorePage> {
     }
   }
 
-  Future<void> add(Product product) async {
-    final shop = store!;
-    if (!cart.belongsTo(shop)) {
-      final replace = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          title: Text('Ganti keranjang?', style: display(24)),
-          content: Text(
-            'Keranjangmu berisi barang dari ${cart.store!.name}. Satu pesanan hanya untuk satu toko.',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal'),
+  void _showProductDetail(Store shop, Product product) => showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: cardOf(context),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(radiusSheet)),
+    ),
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(
+                    innerRadius(radiusCard, 6),
+                  ),
+                  child: SizedBox.square(
+                    dimension: 84,
+                    child: ProductImage(product: product, repo: widget.repo),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        style: display(22, color: inkOf(context)),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        rupiah(product.price),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 16,
+                          color: coral,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        product.soldOut
+                            ? 'Stok sedang kosong di ${shop.name}'
+                            : 'Tersedia di ${shop.name}',
+                        style: small.copyWith(
+                          fontSize: 12,
+                          color: mutedOf(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Ganti'),
+            if (product.description.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                product.description,
+                style: small.copyWith(color: inkOf(context), height: 1.45),
+              ),
+            ],
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: inkOf(context),
+                    side: BorderSide(color: lineOf(context)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(radiusControl),
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    openRouteTo(context, shop.name, shop.lat, shop.lng);
+                  },
+                  icon: const SpotIcon(Glyph.pin, size: 17, accent: coral),
+                  label: const Text(
+                    'Rute',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Chunky(
+                    expand: true,
+                    color: coral,
+                    onTap: () {
+                      final info = shop.contact.trim();
+                      if (info.isNotEmpty) {
+                        Clipboard.setData(ClipboardData(text: info));
+                      }
+                      Navigator.pop(context);
+                      message(
+                        this.context,
+                        info.isEmpty
+                            ? 'Kunjungi ${shop.name} langsung di ${shop.address}.'
+                            : 'Kontak ${shop.name} ($info) disalin.',
+                      );
+                    },
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    child: Text(
+                      shop.contact.trim().isEmpty
+                          ? 'Info toko'
+                          : 'Salin kontak toko',
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-      );
-      if (replace != true) return;
-    }
-    HapticFeedback.lightImpact();
-    cart.add(shop, product);
-  }
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -824,7 +831,7 @@ class _StorePageState extends State<StorePage> {
     final top = MediaQuery.paddingOf(context).top;
     final wide = MediaQuery.sizeOf(context).width >= 700;
     return Scaffold(
-      backgroundColor: pale,
+      backgroundColor: bgOf(context),
       body: shop == null
           ? Center(
               child: loading
@@ -850,111 +857,137 @@ class _StorePageState extends State<StorePage> {
                       shop.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: title.copyWith(fontSize: 16),
+                      style: title.copyWith(
+                        fontSize: 16,
+                        color: inkOf(context),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  CartButton(repo: widget.repo),
+                  _storeOverflow(shop),
                 ],
               ),
               child: RefreshIndicator(
                 onRefresh: load,
                 child: ListView(
-                  padding: const EdgeInsets.only(bottom: 140),
-                children: [
-                  _header(shop, top),
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 900),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (!shop.onlineOrders)
-                              Container(
-                                margin: const EdgeInsets.only(bottom: 14),
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF4D6),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Row(
-                                  children: [
-                                    SpotIcon(
-                                      Glyph.store,
-                                      size: 26,
-                                      accent: yellow,
+                  padding: const EdgeInsets.only(bottom: 100),
+                  children: [
+                    _header(shop, top),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 900),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (error != null) Notice(error!, onRetry: load),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Barang yang dijual',
+                                      style: display(26, color: inkOf(context)),
                                     ),
-                                    SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        'Belum bisa pesan online. Beli langsung di lokasi ya.',
+                                  ),
+                                  if (shop.contact.trim().isNotEmpty)
+                                    TextButton(
+                                      onPressed: () {
+                                        Clipboard.setData(
+                                          ClipboardData(text: shop.contact),
+                                        );
+                                        message(
+                                          context,
+                                          'Kontak toko disalin: ${shop.contact}',
+                                        );
+                                      },
+                                      child: const Text(
+                                        'Salin kontak',
                                         style: TextStyle(
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
+                                ],
                               ),
-                            if (error != null) Notice(error!, onRetry: load),
-                            Text('Menu', style: display(26)),
-                            const SizedBox(height: 12),
-                            if (loading && products.isEmpty)
-                              Shimmer(
-                                child: Wrap(
-                                  spacing: 12,
-                                  runSpacing: 12,
-                                  children: List.generate(
-                                    4,
-                                    (_) => const SizedBox(
-                                      width: 160,
-                                      child: Bone(height: 220, radius: 26),
+                              const SizedBox(height: 12),
+                              if (loading && products.isEmpty)
+                                Shimmer(
+                                  child: Wrap(
+                                    spacing: 12,
+                                    runSpacing: 12,
+                                    children: List.generate(
+                                      4,
+                                      (_) => const SizedBox(
+                                        width: 160,
+                                        child: Bone(height: 220, radius: 24),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else if (products.isEmpty)
+                                const EmptyState(
+                                  title: 'Belum ada barang\nditampilkan.',
+                                  mood: PikoMood.sleepy,
+                                )
+                              else
+                                GridView.builder(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: products.length,
+                                  gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: wide ? 4 : 2,
+                                        mainAxisSpacing: 12,
+                                        crossAxisSpacing: 12,
+                                        mainAxisExtent: 252,
+                                      ),
+                                  itemBuilder: (context, i) => Rise(
+                                    index: i,
+                                    child: _ProductCard(
+                                      product: products[i],
+                                      repo: widget.repo,
+                                      onTap: () => _showProductDetail(
+                                        shop,
+                                        products[i],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              )
-                            else if (products.isEmpty)
-                              const EmptyState(
-                                title: 'Menunya belum\ndiisi.',
-                                mood: PikoMood.sleepy,
-                              )
-                            else
-                              GridView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: products.length,
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: wide ? 4 : 2,
-                                      mainAxisSpacing: 12,
-                                      crossAxisSpacing: 12,
-                                      mainAxisExtent: 262,
-                                    ),
-                                itemBuilder: (context, i) => Rise(
-                                  index: i,
-                                  child: _ProductCard(
-                                    product: products[i],
-                                    repo: widget.repo,
-                                    online: shop.onlineOrders,
-                                    onAdd: () => add(products[i]),
-                                    onRemove: () => cart.remove(products[i].id),
-                                  ),
-                                ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-      bottomNavigationBar: _CartBar(repo: widget.repo, storeId: widget.storeId),
     );
   }
+
+  Widget _storeOverflow(Store shop) => SpotsOverflowMenu<String>(
+    size: 40,
+    items: [
+      const SpotsOverflowItem(
+        value: 'route',
+        label: 'Buka rute lokasi',
+        glyph: Glyph.pin,
+      ),
+      const SpotsOverflowItem(
+        value: 'share',
+        label: 'Bagikan toko',
+        glyph: Glyph.share,
+      ),
+    ],
+    onSelected: (value) {
+      if (value == 'route') {
+        openRouteTo(context, shop.name, shop.lat, shop.lng);
+      } else if (value == 'share') {
+        shareStore(context, shop);
+      }
+    },
+  );
 
   Widget _header(Store shop, double top) {
     final category = marketCategoryOf(shop.category);
@@ -979,7 +1012,7 @@ class _StorePageState extends State<StorePage> {
                 onTap: () => Navigator.maybePop(context),
               ),
               const Spacer(),
-              CartButton(repo: widget.repo),
+              _storeOverflow(shop),
             ],
           ),
           const SizedBox(height: 18),
@@ -1026,28 +1059,13 @@ class _StorePageState extends State<StorePage> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          const SizedBox(height: 12),
+          Row(
             children: [
-              if (shop.onlineOrders && shop.pickup)
-                _HeaderChip(Glyph.store, 'Ambil di lokasi'),
-              if (shop.onlineOrders && shop.delivery)
-                _HeaderChip(
-                  Glyph.route,
-                  shop.deliveryFee == 0
-                      ? 'Kirim gratis'
-                      : 'Kirim ${rupiah(shop.deliveryFee)}',
-                ),
               Bouncy(
                 onTap: () =>
                     openRouteTo(context, shop.name, shop.lat, shop.lng),
-                child: _HeaderChip(Glyph.pin, 'Rute'),
-              ),
-              Bouncy(
-                onTap: () => shareStore(context, shop),
-                child: _HeaderChip(Glyph.share, 'Bagikan'),
+                child: _HeaderChip(Glyph.pin, 'Buka rute toko'),
               ),
             ],
           ),
@@ -1066,7 +1084,7 @@ class _HeaderChip extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
     decoration: BoxDecoration(
       color: Colors.white.withValues(alpha: .22),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(radiusControl),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -1090,122 +1108,96 @@ class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
     required this.repo,
-    required this.online,
-    required this.onAdd,
-    required this.onRemove,
+    required this.onTap,
   });
   final Product product;
   final SpotsRepository repo;
-  final bool online;
-  final VoidCallback onAdd, onRemove;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(7),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(26),
-      border: Border.all(color: line),
-      boxShadow: surfaceShadow,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ProductImage(product: product, repo: repo),
-                if (product.soldOut)
-                  Container(
-                    color: Colors.white.withValues(alpha: .7),
-                    alignment: Alignment.center,
-                    child: Transform.rotate(
-                      angle: -.15,
-                      child: const Pill(
-                        color: ink,
-                        child: Text(
-                          'Habis',
-                          style: TextStyle(color: Colors.white),
+  Widget build(BuildContext context) => Bouncy(
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: cardOf(context),
+        borderRadius: BorderRadius.circular(radiusCard),
+        border: Border.all(color: lineOf(context)),
+        boxShadow: surfaceShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(innerRadius(radiusCard, 8)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ProductImage(product: product, repo: repo),
+                  if (product.soldOut)
+                    Container(
+                      color: Colors.black.withValues(alpha: .48),
+                      alignment: Alignment.center,
+                      child: Transform.rotate(
+                        angle: -.15,
+                        child: const Pill(
+                          color: ink,
+                          child: Text(
+                            'Habis',
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
                       ),
                     ),
-                  )
-                else if (product.stock <= 3)
-                  Positioned(
-                    left: 8,
-                    top: 8,
-                    child: Pill(
-                      color: coral,
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  product.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: title.copyWith(
+                    fontSize: 14,
+                    height: 1.15,
+                    color: inkOf(context),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        'Sisa ${product.stock}',
-                        style: const TextStyle(color: Colors.white),
+                        rupiah(product.price),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFFD9541E),
+                        ),
                       ),
                     ),
-                  ),
+                    Text(
+                      product.soldOut ? 'Kosong' : 'Tersedia',
+                      style: small.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: product.soldOut ? danger : mint,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(5, 8, 5, 2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                product.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: title.copyWith(fontSize: 14, height: 1.15),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      rupiah(product.price),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFFD9541E),
-                      ),
-                    ),
-                  ),
-                  if (online && !product.soldOut)
-                    ListenableBuilder(
-                      listenable: cart,
-                      builder: (context, _) {
-                        final qty = cart.qtyOf(product.id);
-                        if (qty == 0) {
-                          return Chunky(
-                            onTap: onAdd,
-                            color: piko,
-                            radius: 14,
-                            depth: 3,
-                            label: 'Tambah ${product.name}',
-                            padding: const EdgeInsets.all(7),
-                            child: const SpotIcon(
-                              Glyph.plus,
-                              size: 18,
-                              color: Colors.white,
-                            ),
-                          );
-                        }
-                        return _Stepper(
-                          qty: qty,
-                          canAdd: qty < product.stock,
-                          onAdd: onAdd,
-                          onRemove: onRemove,
-                        );
-                      },
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -1269,70 +1261,6 @@ class _Stepper extends StatelessWidget {
         ),
       ],
     ),
-  );
-}
-
-class _CartBar extends StatelessWidget {
-  const _CartBar({required this.repo, required this.storeId});
-  final SpotsRepository repo;
-  final String storeId;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: cart,
-    builder: (context, _) {
-      final show = cart.count > 0 && cart.store?.id == storeId;
-      return AnimatedSize(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutBack,
-        child: !show
-            ? const SizedBox(width: double.infinity)
-            : SafeArea(
-                minimum: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                child: Center(
-                  heightFactor: 1,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: Chunky(
-                      expand: true,
-                      color: ink,
-                      edge: Colors.black,
-                      onTap: () => openCart(context, repo),
-                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: yellow,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '${cart.count}',
-                              style: const TextStyle(color: ink),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          const Expanded(
-                            child: Text(
-                              'Lihat keranjang',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(rupiah(cart.subtotal)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-      );
-    },
   );
 }
 

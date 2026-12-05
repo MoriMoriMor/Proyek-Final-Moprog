@@ -57,6 +57,17 @@ const darkSurface2 = Color(0xFF212E52);
 const darkInk = Color(0xFFF4F7FF);
 const darkMuted = Color(0xFFB4C2E2);
 
+/// Token radius berdasarkan peran komponen untuk konsistensi art direction & sudut konsentris.
+const radiusCard = 24.0;
+const radiusSheet = 28.0;
+const radiusControl = 14.0;
+const radiusBadge = 8.0;
+const radiusPill = 999.0;
+
+/// Menghitung radius dalam yang konsentris dengan radius luar dan padding wadahnya.
+double innerRadius(double outer, double padding) =>
+    (outer - padding).clamp(radiusBadge, outer);
+
 bool isDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 

@@ -242,6 +242,13 @@ const relationLabel = {
   'karyawan': 'Karyawan',
 };
 
+const docTypeLabel = {
+  'nib': 'NIB / Izin Usaha',
+  'sku': 'SKU Kelurahan',
+  'ktp': 'KTP Penanggung Jawab',
+  'pirt': 'PIRT / Sertifikat Halal',
+};
+
 class StoreApplication {
   const StoreApplication({
     required this.id,
@@ -257,14 +264,36 @@ class StoreApplication {
     this.note = '',
     this.rejectReason,
     this.applicantName = '',
+    this.applicantUsername = '',
     this.applicantId = '',
+    this.ownerLegalName = '',
+    this.operatingHours = '',
+    this.socialLink = '',
+    this.docType = 'nib',
+    this.docNumber = '',
+    this.proofNotes = '',
+    this.truthDeclared = false,
   });
 
   final String id, storeName, category, address, contact, relation, status;
-  final String note, applicantName, applicantId;
+  final String note, applicantName, applicantUsername, applicantId;
+  final String ownerLegalName, operatingHours, socialLink;
+  final String docType, docNumber, proofNotes;
+  final bool truthDeclared;
   final String? rejectReason;
   final double lat, lng;
   final DateTime createdAt;
+
+  /// Menilai kelengkapan berkas pengajuan untuk membantu audit keamanan admin.
+  int get auditCheckCount => [
+    ownerLegalName.trim().length >= 3,
+    contact.replaceAll(RegExp(r'\D'), '').length >= 9,
+    address.trim().length >= 10 && lat.abs() > 0 && lng.abs() > 0,
+    operatingHours.trim().length >= 5,
+    docNumber.trim().length >= 5,
+    proofNotes.trim().length >= 10 || socialLink.trim().isNotEmpty,
+    truthDeclared,
+  ].where((ok) => ok).length;
 
   factory StoreApplication.fromJson(Map<String, dynamic> json) =>
       StoreApplication(
@@ -282,6 +311,15 @@ class StoreApplication {
         applicantId: json['applicant_id'] as String? ?? '',
         applicantName:
             (json['profiles'] as Map?)?['display_name'] as String? ?? '',
+        applicantUsername:
+            (json['profiles'] as Map?)?['username'] as String? ?? '',
+        ownerLegalName: json['owner_legal_name'] as String? ?? '',
+        operatingHours: json['operating_hours'] as String? ?? '',
+        socialLink: json['social_link'] as String? ?? '',
+        docType: json['doc_type'] as String? ?? 'nib',
+        docNumber: json['doc_number'] as String? ?? '',
+        proofNotes: json['proof_notes'] as String? ?? '',
+        truthDeclared: json['truth_declared'] == true,
         createdAt:
             DateTime.tryParse(json['created_at'] as String? ?? '') ??
             DateTime.now(),

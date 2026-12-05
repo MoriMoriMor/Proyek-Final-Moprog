@@ -590,6 +590,23 @@ class SpotsRepository {
     return rows.map(Product.fromJson).toList();
   }
 
+  /// Katalog barang aktif per toko untuk etalase toko.
+  Future<Map<String, List<Product>>> activeStoreProducts() async {
+    final rows = await client
+        .from('products')
+        .select('*, stores!inner(active)')
+        .eq('active', true)
+        .eq('stores.active', true)
+        .order('created_at', ascending: false)
+        .limit(120);
+    final grouped = <String, List<Product>>{};
+    for (final row in rows) {
+      final product = Product.fromJson(row);
+      grouped.putIfAbsent(product.storeId, () => []).add(product);
+    }
+    return grouped;
+  }
+
   String productImageUrl(String path) => publicMediaUrl(path);
 
   Future<Store?> myStore() async {
@@ -681,6 +698,13 @@ class SpotsRepository {
     required String contact,
     required String relation,
     required String note,
+    String ownerLegalName = '',
+    String operatingHours = '',
+    String socialLink = '',
+    String docType = 'nib',
+    String docNumber = '',
+    String proofNotes = '',
+    bool truthDeclared = false,
     String? postId,
   }) async {
     _need();
@@ -693,6 +717,13 @@ class SpotsRepository {
       'contact': contact.trim(),
       'relation': relation,
       'note': note.trim(),
+      'owner_legal_name': ownerLegalName.trim(),
+      'operating_hours': operatingHours.trim(),
+      'social_link': socialLink.trim(),
+      'doc_type': docType,
+      'doc_number': docNumber.trim(),
+      'proof_notes': proofNotes.trim(),
+      'truth_declared': truthDeclared,
       'post_id': ?postId,
     });
   }
@@ -712,7 +743,7 @@ class SpotsRepository {
     final rows = await client
         .from('store_applications')
         .select(
-          '*, profiles!store_applications_applicant_id_fkey(display_name)',
+          '*, profiles!store_applications_applicant_id_fkey(display_name,username)',
         )
         .eq('status', 'menunggu')
         .order('created_at')

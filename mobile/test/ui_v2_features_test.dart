@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spots/create_spot_screen.dart';
 import 'package:spots/demo_repository.dart';
 import 'package:spots/game.dart';
+import 'package:spots/market_screens.dart';
 import 'package:spots/place_page.dart';
 import 'package:spots/profile_page.dart';
 import 'package:spots/reels.dart';
+import 'package:spots/seller_screens.dart';
 import 'package:spots/settings_page.dart';
 import 'package:spots/spot_views.dart';
 import 'package:spots/spots_app.dart';
+import 'package:spots/ui/earth_globe.dart';
 import 'package:spots/ui/preferences.dart';
 import 'package:spots/ui/spot_icons.dart';
 import 'package:spots/ui/theme.dart';
@@ -400,5 +404,99 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  test('globe pins >= 30, concentric radius math, & video duration limit 60s', () {
+    expect(kGlobeSpots.length, greaterThanOrEqualTo(30));
+    expect(innerRadius(radiusCard, 8), 16.0);
+    expect(innerRadius(radiusControl, 4), 10.0);
+    expect(innerRadius(12, 14), radiusBadge);
+    expect(maxVideoDuration, const Duration(seconds: 60));
+  });
+
+  testWidgets('store showcase hides cart/promo & shows products sold by store', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'onboarded': true});
+    final repo = DemoSpotsRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: spotsTheme(),
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Scaffold(body: MarketTab(repo: repo)),
+        ),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    expect(find.text('Etalase Toko'), findsOneWidget);
+    expect(find.text('Lagi laris'), findsNothing);
+    expect(find.textContaining('Jajan dari'), findsNothing);
+    expect(find.byType(CartButton), findsNothing);
+    expect(find.textContaining('barang dijual'), findsWidgets);
+
+    final stores = (await tester.runAsync(() => repo.stores()))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: spotsTheme(),
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: StorePage(repo: repo, storeId: stores.first.id, initial: stores.first),
+        ),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Barang yang dijual'), findsOneWidget);
+    expect(find.text('Lihat keranjang'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('admin review enforces 3 security audit checks before approval', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'onboarded': true});
+    final repo = DemoSpotsRepository();
+    await tester.runAsync(() => repo.signIn('admin@spots.id', 'admin123'));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: spotsTheme(),
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: AdminReviewPage(repo: repo),
+        ),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    expect(find.text('Audit & ACC toko'), findsOneWidget);
+    expect(find.textContaining('Berkas '), findsWidgets);
+    expect(find.text('Lengkapi 3 audit dulu'), findsWidgets);
+
+    await tester.drag(
+      find.byType(ListView).first,
+      const Offset(0, -260),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final boxes = find.byType(CheckboxListTile);
+    expect(boxes, findsAtLeast(3));
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(boxes.at(i));
+      await tester.pump();
+    }
+    expect(find.text('Setujui & Buka Toko'), findsWidgets);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
   });
 }

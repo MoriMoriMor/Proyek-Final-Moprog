@@ -151,6 +151,10 @@ enum Glyph {
     fill: '',
     extra: '<path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
   ),
+  more(
+    '<circle cx="6" cy="12" r="1.4" fill="INK" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="INK" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="INK" stroke="none"/>',
+    fill: '',
+  ),
   chevronDown('<path d="m6 9 6 6 6-6"/>', fill: '');
 
   const Glyph(this.outline, {this.fill, this.extra = ''});

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -17,32 +18,65 @@ import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
-Future<String?> askReason(BuildContext context, String heading) {
+Future<String?> askReason(
+  BuildContext context,
+  String heading, {
+  int minLength = 3,
+  String hint = 'Alasannya apa?',
+}) {
   final controller = TextEditingController();
   return showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      title: Text(heading, style: display(24)),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        maxLength: 200,
-        decoration: const InputDecoration(hintText: 'Alasannya apa?'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, controller.text.trim()),
-          child: const Text(
-            'Kirim',
-            style: TextStyle(color: danger, fontWeight: FontWeight.w900),
+    builder: (context) => StatefulBuilder(
+      builder: (context, setLocal) {
+        final text = controller.text.trim();
+        final valid = text.length >= minLength;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusSheet),
           ),
-        ),
-      ],
+          title: Text(heading, style: display(24, color: inkOf(context))),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLength: 240,
+                maxLines: 3,
+                minLines: 2,
+                onChanged: (_) => setLocal(() {}),
+                decoration: InputDecoration(hintText: hint),
+              ),
+              if (!valid && text.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Minimal $minLength karakter (${text.length}/$minLength).',
+                    style: small.copyWith(fontSize: 12, color: danger),
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: valid ? () => Navigator.pop(context, text) : null,
+              child: Text(
+                'Kirim',
+                style: TextStyle(
+                  color: valid ? danger : mutedOf(context),
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     ),
   ).whenComplete(controller.dispose);
 }
@@ -59,12 +93,18 @@ class ApplyStorePage extends StatefulWidget {
 
 class _ApplyStorePageState extends State<ApplyStorePage> {
   final name = TextEditingController();
+  final ownerLegalName = TextEditingController();
+  final docNumber = TextEditingController();
   final address = TextEditingController();
   final contact = TextEditingController();
+  final operatingHours = TextEditingController();
+  final socialLink = TextEditingController();
+  final proofNotes = TextEditingController();
   final note = TextEditingController();
   final map = MapController();
   late LatLng? point = widget.start;
-  String category = 'kuliner', relation = 'pemilik';
+  String category = 'kuliner', relation = 'pemilik', docType = 'nib';
+  bool truthDeclared = false;
   List<Spot> nearby = [];
   Spot? linked;
   bool busy = false;
@@ -72,7 +112,17 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
 
   @override
   void dispose() {
-    for (final c in [name, address, contact, note]) {
+    for (final c in [
+      name,
+      ownerLegalName,
+      docNumber,
+      address,
+      contact,
+      operatingHours,
+      socialLink,
+      proofNotes,
+      note,
+    ]) {
       c.dispose();
     }
     map.dispose();
@@ -93,14 +143,25 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
   }
 
   Future<void> submit() async {
+    final digits = contact.text.replaceAll(RegExp(r'\D'), '');
     final problem = name.text.trim().length < 2
-        ? 'Nama tokonya apa?'
-        : address.text.trim().length < 5
-        ? 'Alamatnya belum lengkap.'
-        : contact.text.trim().length < 5
-        ? 'Isi nomor atau kontak usaha.'
+        ? 'Nama tokonya minimal 2 karakter.'
+        : ownerLegalName.text.trim().length < 3
+        ? 'Isi nama lengkap penanggung jawab sesuai identitas.'
+        : docNumber.text.trim().length < 5
+        ? 'Isi nomor dokumen verifikasi usaha (min. 5 karakter).'
+        : address.text.trim().length < 10
+        ? 'Lengkapi alamat lengkap toko beserta patokan (min. 10 karakter).'
+        : digits.length < 9
+        ? 'Isi nomor WhatsApp atau telepon usaha yang aktif.'
+        : operatingHours.text.trim().length < 5
+        ? 'Isi jam operasional toko.'
+        : proofNotes.text.trim().length < 10
+        ? 'Jelaskan bukti keaslian usaha (foto papan nama, nota, atau akun toko).'
         : point == null
         ? 'Tandai lokasi toko di peta.'
+        : !truthDeclared
+        ? 'Centang pernyataan keabsahan data sebelum mengirim pengajuan.'
         : null;
     if (problem != null) {
       setState(() => error = problem);
@@ -120,6 +181,13 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
         contact: contact.text,
         relation: relation,
         note: note.text,
+        ownerLegalName: ownerLegalName.text,
+        operatingHours: operatingHours.text,
+        socialLink: socialLink.text,
+        docType: docType,
+        docNumber: docNumber.text,
+        proofNotes: proofNotes.text,
+        truthDeclared: truthDeclared,
         postId: linked?.id,
       );
       GameState.instance.track('store');
@@ -147,7 +215,7 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
+    backgroundColor: bgOf(context),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -168,7 +236,12 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Expanded(child: Text('Daftarkan\ntoko', style: display(38))),
+                  Expanded(
+                    child: Text(
+                      'Daftarkan\ntoko',
+                      style: display(38, color: inkOf(context)),
+                    ),
+                  ),
                   Mascot(
                     kind: categoryOf(category).mascot,
                     size: 84,
@@ -177,106 +250,278 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
                 ],
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Admin cek manual. Biasanya nggak lama.',
-                style: small,
+              Text(
+                'Verifikasi berkas usaha agar pembeli & admin yakin toko asli.',
+                style: small.copyWith(color: mutedOf(context)),
               ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: name,
-                maxLength: 80,
-                textCapitalization: TextCapitalization.words,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                ),
-                decoration: const InputDecoration(
-                  hintText: 'Nama toko',
-                  counterText: '',
-                ),
+              const SizedBox(height: 18),
+              _AuditSection(
+                glyph: Glyph.store,
+                tone: coral,
+                title: '1. Profil Usaha',
+                children: [
+                  TextField(
+                    controller: name,
+                    maxLength: 80,
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 17,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Nama resmi toko',
+                      counterText: '',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SpotsSegmentedControl<String>(
+                    compact: true,
+                    accent: marketCategoryOf(category).color,
+                    value: category,
+                    onChanged: (v) => setState(() => category = v),
+                    segments: [
+                      for (final c in spotCategories)
+                        SpotsSegment(
+                          value: c.key!,
+                          label: c.key == 'kuliner'
+                              ? 'Kuliner'
+                              : c.key == 'belanja'
+                              ? 'Belanja'
+                              : c.key == 'destinasi'
+                              ? 'Wisata'
+                              : 'Karya',
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: operatingHours,
+                    maxLength: 80,
+                    decoration: const InputDecoration(
+                      hintText: 'Jam operasional (mis. 09.00 - 21.00 WIB)',
+                      counterText: '',
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
-              _chips<String>(
-                values: [for (final c in spotCategories) c.key!],
-                selected: category,
-                label: (v) => v == 'destinasi'
-                    ? 'Wisata/suvenir'
-                    : marketCategoryOf(v).label,
-                color: (v) => marketCategoryOf(v).color,
-                onTap: (v) => setState(() => category = v),
+              _AuditSection(
+                glyph: Glyph.shield,
+                tone: grape,
+                title: '2. Penanggung Jawab & Legalitas',
+                children: [
+                  TextField(
+                    controller: ownerLegalName,
+                    maxLength: 80,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      hintText: 'Nama lengkap penanggung jawab (sesuai KTP)',
+                      counterText: '',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SpotsSegmentedControl<String>(
+                    compact: true,
+                    accent: grape,
+                    value: relation,
+                    onChanged: (v) => setState(() => relation = v),
+                    segments: const [
+                      SpotsSegment(value: 'pemilik', label: 'Pemilik'),
+                      SpotsSegment(value: 'pengelola', label: 'Pengelola'),
+                      SpotsSegment(value: 'keluarga', label: 'Keluarga'),
+                      SpotsSegment(value: 'karyawan', label: 'Karyawan'),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SpotsSegmentedControl<String>(
+                    compact: true,
+                    accent: piko,
+                    value: docType,
+                    onChanged: (v) => setState(() => docType = v),
+                    segments: const [
+                      SpotsSegment(value: 'nib', label: 'NIB'),
+                      SpotsSegment(value: 'sku', label: 'SKU'),
+                      SpotsSegment(value: 'ktp', label: 'KTP'),
+                      SpotsSegment(value: 'pirt', label: 'PIRT'),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: docNumber,
+                    maxLength: 80,
+                    decoration: InputDecoration(
+                      hintText:
+                          'Nomor ${docTypeLabel[docType] ?? 'dokumen'} resmi',
+                      counterText: '',
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
-              TextField(
-                controller: address,
-                maxLength: 200,
-                decoration: const InputDecoration(
-                  hintText: 'Alamat lengkap',
-                  counterText: '',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: contact,
-                maxLength: 80,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  hintText: 'No. WhatsApp / kontak usaha',
-                  counterText: '',
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Kamu siapanya toko ini?',
-                style: TextStyle(fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 8),
-              _chips<String>(
-                values: relationLabel.keys.toList(),
-                selected: relation,
-                label: (v) => relationLabel[v]!,
-                color: (_) => piko,
-                onTap: (v) => setState(() => relation = v),
-              ),
-              const SizedBox(height: 16),
-              _mapCard(),
-              if (nearby.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                const Text(
-                  'Sudah ada di Spots?',
-                  style: TextStyle(fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final spot in nearby)
-                      ChoiceChip(
-                        label: Text(spot.title),
-                        selected: linked?.id == spot.id,
-                        onSelected: (on) => setState(() {
-                          linked = on ? spot : null;
-                          if (on && name.text.isEmpty) name.text = spot.title;
-                        }),
+              _AuditSection(
+                glyph: Glyph.pin,
+                tone: mint,
+                title: '3. Kontak & Lokasi Terverifikasi',
+                children: [
+                  TextField(
+                    controller: contact,
+                    maxLength: 80,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      hintText: 'No. WhatsApp / telepon aktif usaha',
+                      counterText: '',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: socialLink,
+                    maxLength: 160,
+                    decoration: const InputDecoration(
+                      hintText: 'Instagram / Google Maps / situs (opsional)',
+                      counterText: '',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: address,
+                    maxLength: 200,
+                    maxLines: 2,
+                    minLines: 1,
+                    decoration: const InputDecoration(
+                      hintText: 'Alamat lengkap jalan, nomor & patokan',
+                      counterText: '',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _mapCard(),
+                  if (nearby.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Tautkan dengan spot di sekitar (opsional)',
+                      style: small.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: inkOf(context),
                       ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: surface2Of(context),
+                        borderRadius: BorderRadius.circular(radiusControl),
+                        border: Border.all(color: lineOf(context)),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String?>(
+                          value: linked?.id,
+                          isExpanded: true,
+                          dropdownColor: cardOf(context),
+                          hint: Text(
+                            'Pilih spot terkait jika sudah ada',
+                            style: small.copyWith(color: mutedOf(context)),
+                          ),
+                          items: [
+                            DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text(
+                                'Lokasi baru / tidak ditautkan',
+                                style: TextStyle(color: mutedOf(context)),
+                              ),
+                            ),
+                            for (final spot in nearby)
+                              DropdownMenuItem<String?>(
+                                value: spot.id,
+                                child: Text(
+                                  spot.title,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: inkOf(context),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
+                          onChanged: (id) => setState(() {
+                            linked = id == null
+                                ? null
+                                : nearby.firstWhere((s) => s.id == id);
+                            if (linked != null && name.text.isEmpty) {
+                              name.text = linked!.title;
+                            }
+                          }),
+                        ),
+                      ),
+                    ),
                   ],
-                ),
-              ],
+                ],
+              ),
               const SizedBox(height: 14),
-              TextField(
-                controller: note,
-                maxLength: 500,
-                minLines: 2,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: 'Info tambahan buat admin (opsional)',
-                ),
+              _AuditSection(
+                glyph: Glyph.receipt,
+                tone: caramel,
+                title: '4. Bukti Keaslian & Deklarasi',
+                children: [
+                  TextField(
+                    controller: proofNotes,
+                    maxLength: 400,
+                    minLines: 2,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText:
+                          'Jelaskan bukti keaslian (rekening atas nama usaha, papan nama, nota, dll.)',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: note,
+                    maxLength: 500,
+                    minLines: 2,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Deskripsi etalase toko untuk pengunjung',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Material(
+                    color: surface2Of(context),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(radiusControl),
+                      side: BorderSide(
+                        color: truthDeclared ? mint : lineOf(context),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: SwitchListTile.adaptive(
+                      value: truthDeclared,
+                      activeThumbColor: mint,
+                      onChanged: (v) => setState(() => truthDeclared = v),
+                      title: Text(
+                        'Pernyataan keabsahan data',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                          color: inkOf(context),
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Seluruh informasi usaha, identitas penanggung jawab, dan dokumen di atas benar.',
+                        style: small.copyWith(
+                          fontSize: 11.8,
+                          color: mutedOf(context),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               AnimatedSize(
                 duration: const Duration(milliseconds: 200),
                 child: error == null
                     ? const SizedBox(width: double.infinity)
-                    : Notice(error!),
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Notice(error!),
+                      ),
               ),
               const SizedBox(height: 16),
               Chunky(
@@ -293,10 +538,10 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
   );
 
   Widget _mapCard() => Container(
-    height: 200,
+    height: 190,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(26),
-      border: Border.all(color: line),
+      borderRadius: BorderRadius.circular(innerRadius(radiusCard, 4)),
+      border: Border.all(color: lineOf(context)),
     ),
     clipBehavior: Clip.antiAlias,
     child: Stack(
@@ -350,41 +595,60 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
   );
 }
 
-Widget _chips<T>({
-  required List<T> values,
-  required T selected,
-  required String Function(T) label,
-  required Color Function(T) color,
-  required ValueChanged<T> onTap,
-}) => Wrap(
-  spacing: 8,
-  runSpacing: 8,
-  children: [
-    for (final v in values)
-      Bouncy(
-        onTap: () => onTap(v),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: v == selected ? color(v) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: v == selected ? edgeOf(color(v)) : line,
-              width: 2,
+class _AuditSection extends StatelessWidget {
+  const _AuditSection({
+    required this.glyph,
+    required this.tone,
+    required this.title,
+    required this.children,
+  });
+
+  final Glyph glyph;
+  final Color tone;
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: cardOf(context),
+      borderRadius: BorderRadius.circular(radiusCard),
+      border: Border.all(color: lineOf(context)),
+      boxShadow: surfaceShadow,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            ConcentricIcon(
+              glyph: glyph,
+              tone: tone,
+              size: 32,
+              iconSize: 16,
+              outerRadius: radiusCard,
+              padding: 14,
             ),
-          ),
-          child: Text(
-            label(v),
-            style: TextStyle(
-              fontWeight: FontWeight.w900,
-              color: v == selected ? Colors.white : ink,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14.5,
+                  color: inkOf(context),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
-      ),
-  ],
-);
+        const SizedBox(height: 12),
+        ...children,
+      ],
+    ),
+  );
+}
 
 // ---------- Dashboard toko ----------
 
@@ -590,70 +854,18 @@ class _SellerPageState extends State<SellerPage> {
     );
   }
 
-  Widget _tabs(int waiting) => Container(
-    height: 52,
-    padding: const EdgeInsets.all(5),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: line),
-    ),
-    child: Row(
-      children: [
-        for (final (i, label) in ['Pesanan', 'Produk', 'Atur'].indexed)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => tab = i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: tab == i ? ink : Colors.transparent,
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          color: tab == i ? Colors.white : muted,
-                        ),
-                      ),
-                    ),
-                    if (i == 0 && waiting > 0) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: coral,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '$waiting',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
+  Widget _tabs(int waiting) => SpotsSegmentedControl<int>(
+    accent: coral,
+    value: tab,
+    onChanged: (i) => setState(() => tab = i),
+    segments: [
+      SpotsSegment(
+        value: 0,
+        label: waiting > 0 ? 'Pesanan ($waiting)' : 'Pesanan',
+      ),
+      const SpotsSegment(value: 1, label: 'Produk'),
+      const SpotsSegment(value: 2, label: 'Atur'),
+    ],
   );
 
   Widget _orders() {
@@ -1314,12 +1526,25 @@ class AdminReviewPage extends StatefulWidget {
 
 class _AdminReviewPageState extends State<AdminReviewPage> {
   late Future<List<StoreApplication>> items = widget.repo.pendingApplications();
+  final Map<String, Set<String>> _checked = {};
   bool busy = false;
+
+  Set<String> _checksFor(String id) => _checked.putIfAbsent(id, () => <String>{});
+
+  void _toggleCheck(String id, String key) => setState(() {
+    final set = _checksFor(id);
+    if (!set.add(key)) set.remove(key);
+  });
 
   Future<void> review(StoreApplication app, bool approve) async {
     String? reason;
     if (!approve) {
-      reason = await askReason(context, 'Tolak pengajuan?');
+      reason = await askReason(
+        context,
+        'Tolak pengajuan?',
+        minLength: 10,
+        hint: 'Tuliskan alasan penolakan yang jelas (min. 10 karakter)',
+      );
       if (reason == null) return;
     }
     setState(() => busy = true);
@@ -1331,7 +1556,10 @@ class _AdminReviewPageState extends State<AdminReviewPage> {
           approve ? '${app.storeName} disetujui.' : 'Pengajuan ditolak.',
         );
       }
-      setState(() => items = widget.repo.pendingApplications());
+      setState(() {
+        _checked.remove(app.id);
+        items = widget.repo.pendingApplications();
+      });
     } catch (e) {
       if (mounted) message(context, friendlyError(e));
     } finally {
@@ -1349,11 +1577,13 @@ class _AdminReviewPageState extends State<AdminReviewPage> {
           onTap: () => Navigator.maybePop(context),
         ),
         const SizedBox(width: 12),
-        Expanded(child: Text('ACC Toko', style: display(22))),
+        Expanded(
+          child: Text('ACC Toko', style: display(22, color: inkOf(context))),
+        ),
       ],
     );
     return Scaffold(
-      backgroundColor: pale,
+      backgroundColor: bgOf(context),
       body: ScrollRevealShell(
         maxWidth: 680,
         header: header,
@@ -1377,7 +1607,15 @@ class _AdminReviewPageState extends State<AdminReviewPage> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Text('Review toko', style: display(34)),
+                      Text(
+                        'Audit & ACC toko',
+                        style: display(32, color: inkOf(context)),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Verifikasi identitas, legalitas, dan lokasi sebelum membuka toko ke publik.',
+                        style: small.copyWith(color: mutedOf(context)),
+                      ),
                       const SizedBox(height: 14),
                       FutureBuilder<List<StoreApplication>>(
                         future: items,
@@ -1387,7 +1625,7 @@ class _AdminReviewPageState extends State<AdminReviewPage> {
                           }
                           if (!snapshot.hasData) {
                             return const Shimmer(
-                              child: Bone(height: 200, radius: 26),
+                              child: Bone(height: 220, radius: 24),
                             );
                           }
                           if (snapshot.data!.isEmpty) {
@@ -1416,71 +1654,295 @@ class _AdminReviewPageState extends State<AdminReviewPage> {
     );
   }
 
-  Widget _application(StoreApplication app) => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(26),
-      border: Border.all(color: line),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            CategorySticker(marketCategoryOf(app.category)),
-            const Spacer(),
-            Text(app.applicantName, style: small),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(app.storeName, style: display(24)),
-        const SizedBox(height: 6),
-        Text(app.address, style: const TextStyle(fontWeight: FontWeight.w700)),
-        Text('${relationLabel[app.relation]} · ${app.contact}', style: small),
-        if (app.note.isNotEmpty) ...[
-          const SizedBox(height: 6),
+  Widget _application(StoreApplication app) {
+    final checks = _checksFor(app.id);
+    final score = app.auditCheckCount;
+    final scoreColor = score >= 6
+        ? mint
+        : score >= 4
+        ? caramel
+        : danger;
+    final readyToApprove = checks.length >= 3 && app.truthDeclared && !busy;
+    final docTitle = docTypeLabel[app.docType] ?? app.docType.toUpperCase();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardOf(context),
+        borderRadius: BorderRadius.circular(radiusCard),
+        border: Border.all(color: lineOf(context)),
+        boxShadow: surfaceShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CategorySticker(marketCategoryOf(app.category)),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: scoreColor.withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(radiusBadge),
+                ),
+                child: Text(
+                  'Berkas $score/7',
+                  style: small.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: scoreColor,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              SpotsOverflowMenu<String>(
+                size: 36,
+                items: [
+                  const SpotsOverflowItem(
+                    value: 'map',
+                    label: 'Cek lokasi di Peta',
+                    glyph: Glyph.pin,
+                  ),
+                  const SpotsOverflowItem(
+                    value: 'copy_contact',
+                    label: 'Salin kontak usaha',
+                    glyph: Glyph.share,
+                  ),
+                  if (app.docNumber.isNotEmpty)
+                    const SpotsOverflowItem(
+                      value: 'copy_doc',
+                      label: 'Salin nomor dokumen',
+                      glyph: Glyph.receipt,
+                    ),
+                ],
+                onSelected: (action) {
+                  switch (action) {
+                    case 'map':
+                      openRouteTo(context, app.storeName, app.lat, app.lng);
+                    case 'copy_contact':
+                      Clipboard.setData(ClipboardData(text: app.contact));
+                      message(context, 'Kontak disalin.');
+                    case 'copy_doc':
+                      Clipboard.setData(ClipboardData(text: app.docNumber));
+                      message(context, 'Nomor dokumen disalin.');
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(app.storeName, style: display(24, color: inkOf(context))),
+          const SizedBox(height: 4),
           Text(
-            '"${app.note}"',
-            style: small.copyWith(fontStyle: FontStyle.italic),
+            'Pengaju: ${app.applicantName.isEmpty ? 'Pengguna' : app.applicantName}'
+            '${app.applicantUsername.isNotEmpty ? ' (@${app.applicantUsername})' : ''}'
+            ' · ${relationLabel[app.relation] ?? app.relation}',
+            style: small.copyWith(color: mutedOf(context)),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: surface2Of(context),
+              borderRadius: BorderRadius.circular(innerRadius(radiusCard, 8)),
+              border: Border.all(color: lineOf(context)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _DossierLine(
+                  label: 'Penanggung jawab',
+                  value: app.ownerLegalName.isEmpty
+                      ? 'Belum diisi'
+                      : app.ownerLegalName,
+                  warn: app.ownerLegalName.trim().length < 3,
+                ),
+                _DossierLine(
+                  label: docTitle,
+                  value: app.docNumber.isEmpty ? 'Tidak ada' : app.docNumber,
+                  warn: app.docNumber.trim().length < 5,
+                ),
+                _DossierLine(
+                  label: 'Kontak & jam buka',
+                  value:
+                      '${app.contact}${app.operatingHours.isNotEmpty ? ' · ${app.operatingHours}' : ''}',
+                  warn: app.contact.replaceAll(RegExp(r'\D'), '').length < 9,
+                ),
+                if (app.socialLink.isNotEmpty)
+                  _DossierLine(label: 'Tautan usaha', value: app.socialLink),
+                _DossierLine(
+                  label: 'Alamat & GPS',
+                  value:
+                      '${app.address} (${app.lat.toStringAsFixed(4)}, ${app.lng.toStringAsFixed(4)})',
+                ),
+                _DossierLine(
+                  label: 'Bukti keaslian',
+                  value: app.proofNotes.isEmpty
+                      ? 'Belum menyertakan catatan bukti'
+                      : app.proofNotes,
+                  warn: app.proofNotes.trim().length < 10,
+                ),
+                if (app.note.isNotEmpty)
+                  _DossierLine(label: 'Deskripsi toko', value: app.note),
+                _DossierLine(
+                  label: 'Pakta keabsahan',
+                  value: app.truthDeclared
+                      ? 'Ditandatangani digital oleh pengaju'
+                      : 'BELUM DISETUJUI PENGAJU',
+                  warn: !app.truthDeclared,
+                  last: true,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: surface2Of(context),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(innerRadius(radiusCard, 8)),
+              side: BorderSide(color: lineOf(context)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+                  child: Text(
+                    'Checklist Audit Admin (wajib sebelum ACC)',
+                    style: small.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: inkOf(context),
+                    ),
+                  ),
+                ),
+                _auditBox(
+                  app.id,
+                  'id',
+                  'Identitas penanggung jawab & nomor dokumen cocok',
+                  checks.contains('id'),
+                ),
+                _auditBox(
+                  app.id,
+                  'loc',
+                  'Lokasi peta, alamat lengkap & jam buka sesuai',
+                  checks.contains('loc'),
+                ),
+                _auditBox(
+                  app.id,
+                  'proof',
+                  'Kontak usaha aktif & bukti keaslian usaha valid',
+                  checks.contains('proof'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: danger,
+                    side: BorderSide(color: danger.withValues(alpha: .4)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(radiusControl),
+                    ),
+                  ),
+                  onPressed: busy ? null : () => review(app, false),
+                  child: const Text(
+                    'Tolak',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: Chunky(
+                  expand: true,
+                  color: readyToApprove ? mint : lineOf(context),
+                  edge: readyToApprove ? edgeOf(mint) : mutedOf(context),
+                  onTap: readyToApprove ? () => review(app, true) : null,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  child: Text(
+                    readyToApprove
+                        ? 'Setujui & Buka Toko'
+                        : 'Lengkapi 3 audit dulu',
+                    style: TextStyle(
+                      color: readyToApprove ? Colors.white : mutedOf(context),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
-        TextButton.icon(
-          onPressed: () =>
-              openRouteTo(context, app.storeName, app.lat, app.lng),
-          icon: const SpotIcon(Glyph.pin, size: 18, accent: coral),
-          label: const Text(
-            'Cek lokasi',
-            style: TextStyle(fontWeight: FontWeight.w900),
+      ),
+    );
+  }
+
+  Widget _auditBox(String appId, String key, String label, bool value) =>
+      CheckboxListTile(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        value: value,
+        activeColor: mint,
+        controlAffinity: ListTileControlAffinity.leading,
+        onChanged: (_) => _toggleCheck(appId, key),
+        title: Text(
+          label,
+          style: small.copyWith(
+            fontSize: 12.2,
+            fontWeight: FontWeight.w700,
+            color: inkOf(context),
           ),
         ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: Chunky(
-                expand: true,
-                color: Colors.white,
-                edge: line,
-                border: line,
-                onTap: busy ? null : () => review(app, false),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: const Text('Tolak', style: TextStyle(color: danger)),
-              ),
+      );
+}
+
+class _DossierLine extends StatelessWidget {
+  const _DossierLine({
+    required this.label,
+    required this.value,
+    this.warn = false,
+    this.last = false,
+  });
+
+  final String label;
+  final String value;
+  final bool warn;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: last ? 0 : 7),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 118,
+          child: Text(
+            label,
+            style: small.copyWith(
+              fontSize: 11.8,
+              fontWeight: FontWeight.w700,
+              color: mutedOf(context),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              flex: 2,
-              child: Chunky(
-                expand: true,
-                color: mint,
-                onTap: busy ? null : () => review(app, true),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: const Text('Setujui'),
-              ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: small.copyWith(
+              fontSize: 12.2,
+              fontWeight: FontWeight.w800,
+              color: warn ? danger : inkOf(context),
             ),
-          ],
+          ),
         ),
       ],
     ),
@@ -1635,7 +2097,7 @@ class _EntryTile extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: color,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(innerRadius(radiusCard, 12)),
                 boxShadow: [
                   BoxShadow(color: edgeOf(color), offset: const Offset(0, 3)),
                 ],

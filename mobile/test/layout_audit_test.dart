@@ -185,7 +185,7 @@ void main() {
     const expected = {
       'Beranda': 'Mau ke mana',
       'Reels': 'Simpan',
-      'Market': 'Lagi laris',
+      'Market': 'Etalase Toko',
       'Profil': 'Edit profil',
       'Peta': 'Lokasiku',
       'Jelajah': 'Lagi rame',

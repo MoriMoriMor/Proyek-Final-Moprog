@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import 'package:video_player/video_player.dart';
 
 import 'market.dart';
 import 'profile_page.dart';
@@ -18,6 +19,9 @@ import 'ui/piko.dart';
 import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
+
+/// Batas maksimal durasi video untuk postingan & reels.
+const maxVideoDuration = Duration(seconds: 60);
 
 class CreateSpotScreen extends StatefulWidget {
   const CreateSpotScreen({super.key, required this.repo, this.position});
@@ -193,31 +197,73 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
             source: choice == 'video'
                 ? ImageSource.gallery
                 : ImageSource.camera,
-            maxDuration: const Duration(seconds: 90),
+            maxDuration: maxVideoDuration,
           );
-          if (file != null) add([file]);
+          if (file != null) {
+            final tooLong = await _exceedsVideoLimit(file);
+            if (tooLong) {
+              if (mounted) {
+                setState(() => error = 'Durasi video maksimal 1 menit.');
+              }
+              return;
+            }
+            add([file]);
+          }
       }
     } catch (e) {
       if (mounted) setState(() => error = friendlyError(e));
     }
   }
 
+  Future<bool> _exceedsVideoLimit(XFile file) async {
+    if (file.path.isEmpty) return false;
+    final uri = kIsWeb || file.path.contains('://')
+        ? Uri.parse(file.path)
+        : Uri.file(file.path);
+    final probe = VideoPlayerController.networkUrl(uri);
+    try {
+      await probe.initialize();
+      final duration = probe.value.duration;
+      return duration > maxVideoDuration;
+    } catch (_) {
+      return false;
+    } finally {
+      await probe.dispose();
+    }
+  }
+
   void chooseSource() => showModalBottomSheet<void>(
     context: context,
+    backgroundColor: cardOf(context),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(radiusSheet)),
+    ),
     builder: (context) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
         child: GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: 1.6,
+          childAspectRatio: 1.4,
           children: [
             _Source('Galeri', Glyph.gallery, grape, () => pick('gallery')),
             _Source('Kamera', Glyph.camera, coral, () => pick('camera')),
-            _Source('Video', Glyph.video, caramel, () => pick('video')),
-            _Source('Rekam', Glyph.record, mint, () => pick('record')),
+            _Source(
+              'Video',
+              Glyph.video,
+              caramel,
+              () => pick('video'),
+              hint: 'Maks 1 menit',
+            ),
+            _Source(
+              'Rekam',
+              Glyph.record,
+              mint,
+              () => pick('record'),
+              hint: 'Maks 1 menit',
+            ),
           ],
         ),
       ),
@@ -310,31 +356,65 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
   }
 
   Widget _placePicker() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
         'Tempat ini sudah ada?',
         style: display(15, color: inkOf(context)),
       ),
       const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          _PlaceChoicePill(
-            label: 'Tempat baru',
-            selected: newPlace,
-            onTap: () => choosePlace(null),
-          ),
-          for (final place in places.take(4))
-            _PlaceChoicePill(
-              label:
-                  '${place.name} · ${place.distanceM < 1000 ? '${place.distanceM.round()} m' : '${(place.distanceM / 1000).toStringAsFixed(1)} km'}',
-              selected: placeId == place.id,
-              onTap: () => choosePlace(place),
-            ),
+      SpotsSegmentedControl<bool>(
+        compact: true,
+        accent: piko,
+        value: newPlace,
+        onChanged: (isNew) {
+          if (isNew) {
+            choosePlace(null);
+          } else {
+            choosePlace(places.first);
+          }
+        },
+        segments: const [
+          SpotsSegment(value: true, label: 'Tempat baru'),
+          SpotsSegment(value: false, label: 'Sudah ada'),
         ],
       ),
+      if (!newPlace) ...[
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: surface2Of(context),
+            borderRadius: BorderRadius.circular(radiusControl),
+            border: Border.all(color: lineOf(context)),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: placeId ?? places.first.id,
+              isExpanded: true,
+              dropdownColor: cardOf(context),
+              items: [
+                for (final place in places.take(5))
+                  DropdownMenuItem<String>(
+                    value: place.id,
+                    child: Text(
+                      '${place.name} · ${place.distanceM < 1000 ? '${place.distanceM.round()} m' : '${(place.distanceM / 1000).toStringAsFixed(1)} km'}',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: inkOf(context),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+              onChanged: (id) {
+                if (id == null) return;
+                choosePlace(places.firstWhere((p) => p.id == id));
+              },
+            ),
+          ),
+        ),
+      ],
     ],
   );
 
@@ -451,28 +531,54 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
               ],
               if (stores.isNotEmpty) ...[
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'Tautkan ke toko di titik ini?',
-                  style: TextStyle(fontWeight: FontWeight.w900),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: inkOf(context),
+                  ),
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final store in stores)
-                      ChoiceChip(
-                        avatar: const SpotIcon(
-                          Glyph.store,
-                          size: 18,
-                          accent: yellow,
-                        ),
-                        label: Text(store.name),
-                        selected: storeId == store.id,
-                        onSelected: (on) =>
-                            setState(() => storeId = on ? store.id : null),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: surface2Of(context),
+                    borderRadius: BorderRadius.circular(radiusControl),
+                    border: Border.all(color: lineOf(context)),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String?>(
+                      value: storeId,
+                      isExpanded: true,
+                      dropdownColor: cardOf(context),
+                      hint: Text(
+                        'Tidak ditautkan ke toko',
+                        style: small.copyWith(color: mutedOf(context)),
                       ),
-                  ],
+                      items: [
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(
+                            'Tidak ditautkan ke toko',
+                            style: TextStyle(color: mutedOf(context)),
+                          ),
+                        ),
+                        for (final store in stores)
+                          DropdownMenuItem<String?>(
+                            value: store.id,
+                            child: Text(
+                              store.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: inkOf(context),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                      ],
+                      onChanged: (id) => setState(() => storeId = id),
+                    ),
+                  ),
                 ),
               ],
               AnimatedSize(
@@ -672,22 +778,35 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
 }
 
 class _Source extends StatelessWidget {
-  const _Source(this.label, this.glyph, this.color, this.onTap);
+  const _Source(this.label, this.glyph, this.color, this.onTap, {this.hint});
   final String label;
   final Glyph glyph;
   final Color color;
   final VoidCallback onTap;
+  final String? hint;
   @override
   Widget build(BuildContext context) => Chunky(
     onTap: onTap,
     color: color,
-    radius: 24,
+    radius: radiusCard,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SpotIcon(glyph, size: 32, color: Colors.white, accent: edgeOf(color)),
-        const SizedBox(height: 6),
-        Text(label),
+        SpotIcon(glyph, size: 28, color: Colors.white, accent: edgeOf(color)),
+        const SizedBox(height: 4),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (hint != null)
+          Text(
+            hint!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: Colors.white70,
+            ),
+          ),
       ],
     ),
   );
@@ -843,52 +962,4 @@ class _CelebrateState extends State<_Celebrate> {
       ),
     ),
   );
-}
-
-class _PlaceChoicePill extends StatelessWidget {
-  const _PlaceChoicePill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = selected ? piko : cardOf(context);
-    final fg = selected ? Colors.white : inkOf(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Bouncy(
-        onTap: onTap,
-        scale: .96,
-        child: AnimatedContainer(
-          duration: motionTime(context, motionQuick),
-          curve: easyEaseCurve,
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(
-              color: selected ? piko : lineOf(context),
-              width: 1.3,
-            ),
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-              color: fg,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

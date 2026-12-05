@@ -618,9 +618,17 @@ class DemoSpotsRepository extends SpotsRepository {
       lng: 107.604,
       contact: '0812-3456-7000',
       relation: 'pemilik',
-      note: 'Buka 10.00-21.00, bisa bungkus.',
+      note: 'Buka 10.00-21.00, menyediakan paket bakso segar & frozen.',
+      ownerLegalName: 'Gilang Prasetya',
+      operatingHours: 'Setiap hari, 10.00 - 21.00 WIB',
+      socialLink: '@baksogunung.bdg',
+      docType: 'nib',
+      docNumber: 'NIB-092400187231',
+      proofNotes: 'Rekening usaha a.n. Gilang Prasetya, papan nama & nota tertera Jl. Cihampelas No. 40.',
+      truthDeclared: true,
       status: 'menunggu',
       applicantName: 'Gilang',
+      applicantUsername: 'gilang.makan',
       applicantId: 'u-Gilang',
       createdAt: DateTime.now().subtract(const Duration(hours: 5)),
     ),
@@ -628,13 +636,22 @@ class DemoSpotsRepository extends SpotsRepository {
       id: 'a2',
       storeName: 'Oleh-oleh Curug Cikaso',
       category: 'belanja',
-      address: 'Desa Ciniti, Sukabumi',
+      address: 'Desa Ciniti, Cibitung, Sukabumi',
       lat: -7.35,
       lng: 106.62,
       contact: '0857-1111-2222',
       relation: 'pengelola',
+      note: 'Keripik pisang & gula aren kemasan wisatawan Curug Cikaso.',
+      ownerLegalName: 'Nadia Kusumawardhani',
+      operatingHours: '08.00 - 17.30 WIB',
+      socialLink: '@oleholehcikaso',
+      docType: 'sku',
+      docNumber: 'SKU/410/2026-CINITI',
+      proofNotes: 'Surat keterangan usaha dari Desa Ciniti.',
+      truthDeclared: true,
       status: 'menunggu',
       applicantName: 'Nadia',
+      applicantUsername: 'nadia.naik',
       applicantId: 'u-Nadia',
       createdAt: DateTime.now().subtract(const Duration(days: 1)),
     ),
@@ -1125,6 +1142,18 @@ class DemoSpotsRepository extends SpotsRepository {
   }
 
   @override
+  Future<Map<String, List<Product>>> activeStoreProducts() async {
+    await _wait();
+    final grouped = <String, List<Product>>{};
+    for (final p in _products) {
+      if (p.active) {
+        grouped.putIfAbsent(p.storeId, () => []).add(p);
+      }
+    }
+    return grouped;
+  }
+
+  @override
   Future<Store?> myStore() async {
     final me = _user;
     if (me == null) return null;
@@ -1195,6 +1224,13 @@ class DemoSpotsRepository extends SpotsRepository {
     required String contact,
     required String relation,
     required String note,
+    String ownerLegalName = '',
+    String operatingHours = '',
+    String socialLink = '',
+    String docType = 'nib',
+    String docNumber = '',
+    String proofNotes = '',
+    bool truthDeclared = false,
     String? postId,
   }) async {
     _me();
@@ -1214,8 +1250,16 @@ class DemoSpotsRepository extends SpotsRepository {
         contact: contact.trim(),
         relation: relation,
         note: note.trim(),
+        ownerLegalName: ownerLegalName.trim(),
+        operatingHours: operatingHours.trim(),
+        socialLink: socialLink.trim(),
+        docType: docType,
+        docNumber: docNumber.trim(),
+        proofNotes: proofNotes.trim(),
+        truthDeclared: truthDeclared,
         status: 'menunggu',
         applicantName: _name,
+        applicantUsername: _profiles[_me()]?.username ?? '',
         applicantId: _me(),
         createdAt: DateTime.now(),
       ),
@@ -1247,8 +1291,11 @@ class DemoSpotsRepository extends SpotsRepository {
     if (app.applicantId == _me()) {
       throw StateError('Tidak bisa meninjau pengajuan sendiri.');
     }
-    if (!approve && (reason ?? '').trim().length < 3) {
-      throw StateError('Tulis alasan penolakan.');
+    if (approve && !app.truthDeclared) {
+      throw StateError('Pengajuan belum dilengkapi pernyataan keabsahan.');
+    }
+    if (!approve && (reason ?? '').trim().length < 10) {
+      throw StateError('Tulis alasan penolakan minimal 10 karakter.');
     }
     list[i] = StoreApplication(
       id: app.id,
@@ -1259,8 +1306,19 @@ class DemoSpotsRepository extends SpotsRepository {
       lng: app.lng,
       contact: app.contact,
       relation: app.relation,
+      note: app.note,
+      ownerLegalName: app.ownerLegalName,
+      operatingHours: app.operatingHours,
+      socialLink: app.socialLink,
+      docType: app.docType,
+      docNumber: app.docNumber,
+      proofNotes: app.proofNotes,
+      truthDeclared: app.truthDeclared,
+      applicantName: app.applicantName,
+      applicantUsername: app.applicantUsername,
+      applicantId: app.applicantId,
       status: approve ? 'disetujui' : 'ditolak',
-      rejectReason: approve ? null : reason,
+      rejectReason: approve ? null : reason?.trim(),
       createdAt: app.createdAt,
     );
     if (approve) {
@@ -1274,6 +1332,7 @@ class DemoSpotsRepository extends SpotsRepository {
           lat: app.lat,
           lng: app.lng,
           contact: app.contact,
+          description: app.note,
         ),
       );
     }

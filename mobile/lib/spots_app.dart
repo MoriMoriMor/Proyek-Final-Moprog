@@ -966,46 +966,19 @@ class _SpotsShellState extends State<SpotsShell> {
           ),
         ),
         const SizedBox(height: 10),
-        FrostedSurface(
-          radius: 18,
-          fill: cardOf(context),
-          padding: const EdgeInsets.all(4),
-          child: Row(
-            children: [
-              for (final (i, label) in [(0, 'Tempat'), (1, 'Teman')])
-                Expanded(
-                  child: Semantics(
-                    selected: exploreMode == i,
-                    button: true,
-                    child: Bouncy(
-                      scale: .98,
-                      onTap: () {
-                        if (exploreMode == i) return;
-                        setState(() => exploreMode = i);
-                        if (i == 0) refresh();
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: exploreMode == i ? ink : Colors.transparent,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          label,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13.5,
-                            color: exploreMode == i ? Colors.white : muted,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        SpotsSegmentedControl<int>(
+          compact: true,
+          accent: coral,
+          value: exploreMode,
+          onChanged: (i) {
+            if (exploreMode == i) return;
+            setState(() => exploreMode = i);
+            if (i == 0) refresh();
+          },
+          segments: const [
+            SpotsSegment(value: 0, label: 'Tempat'),
+            SpotsSegment(value: 1, label: 'Teman'),
+          ],
         ),
       ],
     ),

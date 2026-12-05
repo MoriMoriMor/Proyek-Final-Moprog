@@ -643,16 +643,21 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _actions(UserProfile p) {
     final share = Expanded(
-      child: Chunky(
-        color: cardOf(context),
-        edge: lineOf(context),
-        border: lineOf(context),
-        expand: true,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        onTap: () => shareProfile(context, p, stats),
-        child: Text(
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: inkOf(context),
+          side: BorderSide(color: lineOf(context)),
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusControl + 2),
+          ),
+        ),
+        onPressed: () => shareProfile(context, p, stats),
+        child: const Text(
           'Bagikan profil',
-          style: TextStyle(color: inkOf(context), fontSize: 15),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
         ),
       ),
     );

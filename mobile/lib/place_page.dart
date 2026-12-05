@@ -406,54 +406,18 @@ class _PlacePageState extends State<PlacePage> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      FrostedSurface(
-                        radius: 20,
-                        sigma: 14,
-                        padding: const EdgeInsets.all(4),
-                        child: Row(
-                          children: [
-                            for (final (i, label) in [
-                              (0, 'Cerita (${spots.length})'),
-                              (1, 'Galeri bersama (${mediaItems.length})'),
-                            ])
-                              Expanded(
-                                child: Semantics(
-                                  selected: viewMode == i,
-                                  button: true,
-                                  child: Bouncy(
-                                    scale: .98,
-                                    onTap: () => setState(() => viewMode = i),
-                                    child: AnimatedContainer(
-                                      duration: motionTime(context, motionQuick),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 9,
-                                        horizontal: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: viewMode == i
-                                            ? piko
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                      child: Text(
-                                        label,
-                                        textAlign: TextAlign.center,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 13,
-                                          color: viewMode == i
-                                              ? Colors.white
-                                              : inkOf(context),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                      SpotsSegmentedControl<int>(
+                        compact: true,
+                        accent: piko,
+                        value: viewMode,
+                        onChanged: (i) => setState(() => viewMode = i),
+                        segments: [
+                          SpotsSegment(value: 0, label: 'Cerita (${spots.length})'),
+                          SpotsSegment(
+                            value: 1,
+                            label: 'Galeri (${mediaItems.length})',
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       if (spots.isEmpty)

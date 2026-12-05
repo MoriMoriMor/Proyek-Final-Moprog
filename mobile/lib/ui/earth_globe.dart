@@ -27,21 +27,45 @@ class GlobeSpotPin {
 /// Titik ilustrasi terbatas yang tersebar merata di seluruh dunia (bukan data
 /// live database) supaya globe tetap lapang dan tidak terlalu penuh.
 const List<GlobeSpotPin> kGlobeSpots = [
-  // Nusantara — 3 titik representatif agar tetap rapi & tidak menumpuk
+  // Nusantara — tersebar rapi dari barat ke timur
   GlobeSpotPin(
-    title: 'Kuliner Nusantara',
+    title: 'Kopi Aceh',
+    city: 'Aceh',
+    categoryKey: 'kafe',
+    lat: 5.55,
+    lon: 95.32,
+    indonesia: true,
+  ),
+  GlobeSpotPin(
+    title: 'Kuliner Sumatera',
     city: 'Sumatera',
     categoryKey: 'kuliner',
-    lat: -0.50,
-    lon: 101.40,
+    lat: -1.60,
+    lon: 103.60,
     indonesia: true,
   ),
   GlobeSpotPin(
     title: 'Kopi & Tongkrongan',
     city: 'Jawa',
     categoryKey: 'kafe',
-    lat: -7.30,
-    lon: 110.80,
+    lat: -7.40,
+    lon: 110.40,
+    indonesia: true,
+  ),
+  GlobeSpotPin(
+    title: 'Wisata Kalimantan',
+    city: 'Kalimantan',
+    categoryKey: 'destinasi',
+    lat: 0.50,
+    lon: 116.80,
+    indonesia: true,
+  ),
+  GlobeSpotPin(
+    title: 'Bahari Sulawesi',
+    city: 'Makassar',
+    categoryKey: 'olahraga',
+    lat: -4.80,
+    lon: 120.20,
     indonesia: true,
   ),
   GlobeSpotPin(
@@ -49,16 +73,38 @@ const List<GlobeSpotPin> kGlobeSpots = [
     city: 'Maluku',
     categoryKey: 'destinasi',
     lat: -3.20,
-    lon: 128.50,
+    lon: 128.80,
+    indonesia: true,
+  ),
+  GlobeSpotPin(
+    title: 'Pesona Papua',
+    city: 'Papua',
+    categoryKey: 'aktivitas',
+    lat: -2.60,
+    lon: 138.20,
     indonesia: true,
   ),
   // Asia & Oseania
   GlobeSpotPin(
-    title: 'Kuliner Asia Timur',
+    title: 'Kuliner Tokyo',
     city: 'Tokyo',
     categoryKey: 'kuliner',
     lat: 35.68,
     lon: 139.69,
+  ),
+  GlobeSpotPin(
+    title: 'Kafe Seoul',
+    city: 'Seoul',
+    categoryKey: 'kafe',
+    lat: 37.56,
+    lon: 126.97,
+  ),
+  GlobeSpotPin(
+    title: 'Pasar Bangkok',
+    city: 'Bangkok',
+    categoryKey: 'belanja',
+    lat: 13.75,
+    lon: 100.50,
   ),
   GlobeSpotPin(
     title: 'Pasar Lokal',
@@ -68,19 +114,47 @@ const List<GlobeSpotPin> kGlobeSpots = [
     lon: 72.88,
   ),
   GlobeSpotPin(
+    title: 'Taman Kota',
+    city: 'Beijing',
+    categoryKey: 'aktivitas',
+    lat: 39.90,
+    lon: 116.40,
+  ),
+  GlobeSpotPin(
     title: 'Aktivitas Pesisir',
     city: 'Sydney',
     categoryKey: 'olahraga',
     lat: -33.87,
     lon: 151.21,
   ),
+  GlobeSpotPin(
+    title: 'Alam Selandia',
+    city: 'Auckland',
+    categoryKey: 'menginap',
+    lat: -36.84,
+    lon: 174.76,
+  ),
   // Timur Tengah & Eropa
+  GlobeSpotPin(
+    title: 'Wisata Gurun',
+    city: 'Dubai',
+    categoryKey: 'menginap',
+    lat: 25.20,
+    lon: 55.27,
+  ),
   GlobeSpotPin(
     title: 'Wisata Sejarah',
     city: 'Istanbul',
     categoryKey: 'belanja',
     lat: 41.01,
     lon: 28.98,
+  ),
+  GlobeSpotPin(
+    title: 'Gelato Roma',
+    city: 'Roma',
+    categoryKey: 'kuliner',
+    lat: 41.90,
+    lon: 12.49,
   ),
   GlobeSpotPin(
     title: 'Kedai Kopi',
@@ -96,6 +170,20 @@ const List<GlobeSpotPin> kGlobeSpots = [
     lat: 51.51,
     lon: -0.13,
   ),
+  GlobeSpotPin(
+    title: 'Pantai Iberia',
+    city: 'Madrid',
+    categoryKey: 'destinasi',
+    lat: 40.41,
+    lon: -3.70,
+  ),
+  GlobeSpotPin(
+    title: 'Aurora Utara',
+    city: 'Oslo',
+    categoryKey: 'menginap',
+    lat: 59.91,
+    lon: 10.75,
+  ),
   // Afrika
   GlobeSpotPin(
     title: 'Jelajah Budaya',
@@ -103,6 +191,20 @@ const List<GlobeSpotPin> kGlobeSpots = [
     categoryKey: 'aktivitas',
     lat: 30.04,
     lon: 31.24,
+  ),
+  GlobeSpotPin(
+    title: 'Pasar Rempah',
+    city: 'Marrakech',
+    categoryKey: 'belanja',
+    lat: 31.63,
+    lon: -7.99,
+  ),
+  GlobeSpotPin(
+    title: 'Safari Alam',
+    city: 'Nairobi',
+    categoryKey: 'destinasi',
+    lat: -1.29,
+    lon: 36.82,
   ),
   GlobeSpotPin(
     title: 'Pesona Alam',
@@ -120,11 +222,32 @@ const List<GlobeSpotPin> kGlobeSpots = [
     lon: -74.01,
   ),
   GlobeSpotPin(
+    title: 'Kota Utara',
+    city: 'Toronto',
+    categoryKey: 'kafe',
+    lat: 43.65,
+    lon: -79.38,
+  ),
+  GlobeSpotPin(
     title: 'Sudut Santai',
     city: 'San Francisco',
     categoryKey: 'kafe',
     lat: 37.77,
     lon: -122.42,
+  ),
+  GlobeSpotPin(
+    title: 'Kuliner Meksiko',
+    city: 'Mexico City',
+    categoryKey: 'kuliner',
+    lat: 19.43,
+    lon: -99.13,
+  ),
+  GlobeSpotPin(
+    title: 'Pegunungan Andes',
+    city: 'Bogota',
+    categoryKey: 'aktivitas',
+    lat: 4.71,
+    lon: -74.07,
   ),
   GlobeSpotPin(
     title: 'Pantai Selatan',
