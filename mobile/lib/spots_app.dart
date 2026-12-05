@@ -161,6 +161,7 @@ class _SpotsShellState extends State<SpotsShell> {
   List<Spot> spots = [], mine = [], saved = [];
   Position? position;
   int tab = 0, focused = 0, reelStart = 0, profileView = 0;
+  String? expandedClusterSpotId;
   List<Store> nearStores = [];
   String? category;
   bool loading = true, locating = false, locationDenied = false;
@@ -347,6 +348,7 @@ class _SpotsShellState extends State<SpotsShell> {
           farAway = fallback && found.isNotEmpty;
           spots = found;
           focused = 0;
+          expandedClusterSpotId = null;
         });
         if (tab == 0) {
           try {
@@ -986,6 +988,22 @@ class _SpotsShellState extends State<SpotsShell> {
 
   // ---------- Peta ----------
 
+  void _focusMapGroup(MapPlaceGroup group, {bool cycle = false}) {
+    final active = group.isActive(focused);
+    final nextIdx = cycle && active && group.indices.length > 1
+        ? group.indices[
+              (group.indices.indexOf(focused) + 1) % group.indices.length]
+        : group.indices.first;
+    setState(() => focused = nextIdx);
+    if (carousel.hasClients) {
+      carousel.animateToPage(
+        nextIdx,
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   Widget _map(bool wide) {
     final here = position == null
         ? null
@@ -996,13 +1014,6 @@ class _SpotsShellState extends State<SpotsShell> {
             ? LatLng(spots.first.lat, spots.first.lng)
             : const LatLng(-6.2088, 106.8456));
     final bottomInset = wide ? 24.0 : 112.0;
-    final placeGroups = groupSpotsByPlace(spots);
-    final orderedPlaceGroups = [
-      for (final g in placeGroups)
-        if (!g.isActive(focused)) g,
-      for (final g in placeGroups)
-        if (g.isActive(focused)) g,
-    ];
     return Stack(
       children: [
         FlutterMap(
@@ -1012,6 +1023,16 @@ class _SpotsShellState extends State<SpotsShell> {
             initialCenter: center,
             initialZoom: 12,
             backgroundColor: spotsMapCanvasColor,
+            onTap: (_, _) {
+              if (expandedClusterSpotId != null) {
+                setState(() => expandedClusterSpotId = null);
+              }
+            },
+            onPositionChanged: (camera, _) {
+              if (expandedClusterSpotId != null && camera.zoom < 16.0) {
+                setState(() => expandedClusterSpotId = null);
+              }
+            },
           ),
           children: [
             const SpotsMapTileLayer(),
@@ -1039,44 +1060,26 @@ class _SpotsShellState extends State<SpotsShell> {
                   ),
                 ],
               ),
-            MarkerLayer(
-              markers: [
-                for (final group in orderedPlaceGroups)
-                  () {
-                    final rep = group.representative(spots, focused);
-                    final active = group.isActive(focused);
-                    return Marker(
-                      point: LatLng(rep.lat, rep.lng),
-                      width: SpotsMapPin.markerWidth(44),
-                      height: SpotsMapPin.markerHeight(44),
-                      alignment: Alignment.topCenter,
-                      child: _MapPin(
-                        spot: rep,
-                        index: group.indices.first,
-                        active: active,
-                        onTap: () {
-                          final nextIdx = active && group.indices.length > 1
-                              ? group.indices[
-                                    (group.indices.indexOf(focused) + 1) %
-                                        group.indices.length]
-                              : group.indices.first;
-                          setState(() => focused = nextIdx);
-                          if (carousel.hasClients) {
-                            carousel.animateToPage(
-                              nextIdx,
-                              duration: const Duration(milliseconds: 380),
-                              curve: Curves.easeOutCubic,
-                            );
-                          }
-                        },
-                      ),
-                    );
-                  }(),
-              ],
+            SpotsClusterPinsLayer(
+              spots: spots,
+              mapController: mapController,
+              pinSize: 44,
+              focusedIndex: focused,
+              expandedSpotId: expandedClusterSpotId,
+              onExpandedChanged: (id) =>
+                  setState(() => expandedClusterSpotId = id),
+              onSelectGroup: (group, _) => _focusMapGroup(group),
+              singleBuilder: (_, group, rep, active) => _MapPin(
+                spot: rep,
+                index: group.indices.first,
+                active: active,
+                onTap: () => _focusMapGroup(group, cycle: true),
+              ),
             ),
             SpotsMapLabelsLayer(
               spots: spots,
               focusedIndex: focused,
+              expandedSpotId: expandedClusterSpotId,
               userPoint: here,
               pinSize: 44,
               activeScale: 1.14,

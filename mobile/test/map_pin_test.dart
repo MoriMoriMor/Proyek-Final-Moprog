@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:spots/spot.dart';
 import 'package:spots/ui/earth_globe.dart';
 import 'package:spots/ui/map_pin.dart';
@@ -247,5 +249,263 @@ void main() {
         }
       }
     }
+  });
+
+  Offset mercatorProject(LatLng p, double zoom) {
+    final scale = 256.0 * math.pow(2.0, zoom);
+    final x = (p.longitude + 180.0) / 360.0 * scale;
+    final sinLat = math.sin(p.latitude * math.pi / 180.0).clamp(-0.9999, 0.9999);
+    final y =
+        (0.5 - math.log((1 + sinLat) / (1 - sinLat)) / (4 * math.pi)) * scale;
+    return Offset(x, y);
+  }
+
+  LatLng mercatorUnproject(Offset px, double zoom) {
+    final scale = 256.0 * math.pow(2.0, zoom);
+    final lng = (px.dx / scale) * 360.0 - 180.0;
+    final n = math.pi - 2.0 * math.pi * (px.dy / scale);
+    final lat =
+        (180.0 / math.pi) * math.atan(0.5 * (math.exp(n) - math.exp(-n)));
+    return LatLng(lat, lng);
+  }
+
+  test('ribuan tempat padat dikelompokkan tanpa saling menimpa di semua zoom', () {
+    final rng = math.Random(42);
+    final spots = <Spot>[
+      for (var i = 0; i < 1200; i++)
+        _spot(
+          id: 's-$i',
+          title: 'Tempat $i',
+          lat: -7.2575 + (rng.nextDouble() - 0.5) * 0.25,
+          lng: 112.7521 + (rng.nextDouble() - 0.5) * 0.25,
+          placeId: 'p-$i',
+        ),
+      // Tempat berbeda namun berjarak hanya beberapa meter
+      for (var i = 1200; i < 1210; i++)
+        _spot(
+          id: 's-$i',
+          title: 'Warung Dekat $i',
+          lat: -7.2600 + (i - 1200) * 0.00012,
+          lng: 112.7400,
+          placeId: 'p-$i',
+        ),
+    ];
+
+    const minW = 62.0;
+    const minH = 64.0;
+    for (final zoom in [6.0, 11.0, 14.0, 17.0]) {
+      final layout = computeMapPinLayout(
+        spots: spots,
+        project: (p) => mercatorProject(p, zoom),
+        unproject: (px) => mercatorUnproject(px, zoom),
+        minWidthPx: minW,
+        minHeightPx: minH,
+      );
+
+      final groupedPlaces = layout.items.fold<int>(
+        0,
+        (sum, item) => sum + item.placeCount,
+      );
+      expect(groupedPlaces, spots.length);
+      expect(layout.items.length, lessThan(spots.length));
+
+      for (var a = 0; a < layout.items.length; a++) {
+        final pa = mercatorProject(layout.items[a].anchor, zoom);
+        for (var b = a + 1; b < layout.items.length; b++) {
+          final pb = mercatorProject(layout.items[b].anchor, zoom);
+          final overlaps =
+              (pa.dx - pb.dx).abs() < minW && (pa.dy - pb.dy).abs() < minH;
+          expect(overlaps, isFalse, reason: 'Overlap di zoom $zoom: $a vs $b');
+        }
+      }
+    }
+  });
+
+  test('tempat berdempetan diurai (spiderfy) tanpa saling menimpa', () {
+    const zoom = 17.5;
+    for (final count in [6, 10]) {
+      final places = [
+        for (var i = 0; i < count; i++)
+          _spot(
+            id: 'sp-$i',
+            title: 'Kafe $i',
+            lat: -6.9140,
+            lng: 107.6090,
+            placeId: 'place-$i',
+          ),
+      ];
+
+      final collapsed = computeMapPinLayout(
+        spots: places,
+        project: (p) => mercatorProject(p, zoom),
+        unproject: (px) => mercatorUnproject(px, zoom),
+      );
+      expect(collapsed.items.length, 1);
+      expect(collapsed.items.first.placeCount, count);
+      expect(collapsed.spiderLines, isEmpty);
+
+      final expanded = computeMapPinLayout(
+        spots: places,
+        project: (p) => mercatorProject(p, zoom),
+        unproject: (px) => mercatorUnproject(px, zoom),
+        expandedSpotId: places.first.id,
+      );
+      expect(expanded.items.length, count);
+      expect(expanded.spiderLines.length, count);
+      expect(
+        expanded.items.every((e) => !e.isCluster && e.isSpiderfied),
+        isTrue,
+      );
+
+      for (var a = 0; a < expanded.items.length; a++) {
+        final pa = mercatorProject(expanded.items[a].anchor, zoom);
+        for (var b = a + 1; b < expanded.items.length; b++) {
+          final pb = mercatorProject(expanded.items[b].anchor, zoom);
+          final overlaps =
+              (pa.dx - pb.dx).abs() < 62 && (pa.dy - pb.dy).abs() < 64;
+          expect(overlaps, isFalse, reason: 'Spider overlap ($count): $a vs $b');
+        }
+      }
+    }
+  });
+
+  test('viewport culling hanya merender pin di area layar', () {
+    const zoom = 14.0;
+    const center = LatLng(-7.2575, 112.7521);
+    final centerPx = mercatorProject(center, zoom);
+    final origin = centerPx - const Offset(195, 422);
+
+    final spots = [
+      _spot(id: 's0', title: 'Sby', lat: -7.2575, lng: 112.7521, placeId: 'p0'),
+      _spot(id: 's1', title: 'Jkt', lat: -6.2088, lng: 106.8456, placeId: 'p1'),
+    ];
+
+    final layout = computeMapPinLayout(
+      spots: spots,
+      project: (p) => mercatorProject(p, zoom),
+      unproject: (px) => mercatorUnproject(px, zoom),
+      viewportSize: const Size(390, 844),
+      viewportOrigin: origin,
+    );
+
+    expect(layout.items.length, 1);
+    expect(layout.items.first.representative.id, 's0');
+  });
+
+  testWidgets('tap cluster padat mengurai pin atau membuka daftar spot', (
+    tester,
+  ) async {
+    String? expandedId;
+    String? pickedId;
+    final spots = [
+      for (var i = 0; i < 5; i++)
+        _spot(
+          id: 'c-$i',
+          title: 'Spot $i',
+          lat: -6.914,
+          lng: 107.609,
+          placeId: 'pl-$i',
+        ),
+    ];
+    final map = MapController();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: spotsTheme(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => FlutterMap(
+              mapController: map,
+              options: const MapOptions(
+                initialCenter: LatLng(-6.914, 107.609),
+                initialZoom: 16,
+              ),
+              children: [
+                SpotsClusterPinsLayer(
+                  spots: spots,
+                  mapController: map,
+                  expandedSpotId: expandedId,
+                  onExpandedChanged: (id) => setState(() => expandedId = id),
+                  onSelectGroup: (_, s) => setState(() => pickedId = s.id),
+                  singleBuilder: (_, _, s, _) => GestureDetector(
+                    onTap: () => setState(() => pickedId = s.id),
+                    child: Container(color: blue, child: Text(s.title)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text('Spot 0'), findsNothing);
+
+    await tester.tap(find.text('5'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Spot 0'), findsOneWidget);
+    expect(find.text('Spot 4'), findsOneWidget);
+
+    await tester.tap(find.text('Spot 2'));
+    await tester.pumpAndSettle();
+    expect(pickedId, 'c-2');
+
+    map.dispose();
+  });
+
+  testWidgets('cluster sangat padat (>10 tempat) membuka sheet daftar spot', (
+    tester,
+  ) async {
+    String? pickedId;
+    final spots = [
+      for (var i = 0; i < 15; i++)
+        _spot(
+          id: 'd-$i',
+          title: 'Warung $i',
+          lat: -6.914,
+          lng: 107.609,
+          placeId: 'p-$i',
+        ),
+    ];
+    final map = MapController();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: spotsTheme(),
+        home: Scaffold(
+          body: FlutterMap(
+            mapController: map,
+            options: const MapOptions(
+              initialCenter: LatLng(-6.914, 107.609),
+              initialZoom: 17,
+            ),
+            children: [
+              SpotsClusterPinsLayer(
+                spots: spots,
+                mapController: map,
+                onExpandedChanged: (_) {},
+                onSelectGroup: (_, s) => pickedId = s.id,
+                singleBuilder: (_, _, s, _) => Text(s.title),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('15'), findsOneWidget);
+    await tester.tap(find.text('15'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('15 spot di area ini'), findsOneWidget);
+    await tester.tap(find.text('Warung 1'));
+    await tester.pumpAndSettle();
+    expect(pickedId, 'd-1');
+
+    map.dispose();
   });
 }

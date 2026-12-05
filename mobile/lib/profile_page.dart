@@ -960,7 +960,7 @@ class _GridSkeleton extends StatelessWidget {
   );
 }
 
-class _SpotMap extends StatelessWidget {
+class _SpotMap extends StatefulWidget {
   const _SpotMap({
     required this.spots,
     required this.repo,
@@ -971,21 +971,35 @@ class _SpotMap extends StatelessWidget {
   final int cities;
 
   @override
+  State<_SpotMap> createState() => _SpotMapState();
+}
+
+class _SpotMapState extends State<_SpotMap> {
+  final map = MapController();
+  String? expandedSpotId;
+
+  @override
+  void dispose() {
+    map.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (spots.isEmpty) {
+    if (widget.spots.isEmpty) {
       return const EmptyState(
         title: 'Petanya masih\nkosong.',
         kind: MascotKind.pino,
         mood: PikoMood.sleepy,
       );
     }
-    final points = [for (final s in spots) LatLng(s.lat, s.lng)];
+    final points = [for (final s in widget.spots) LatLng(s.lat, s.lng)];
     final bounds = LatLngBounds.fromPoints(points);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${spots.length} spot di $cities kota',
+          '${widget.spots.length} spot di ${widget.cities} kota',
           style: title.copyWith(fontSize: 16),
         ),
         const SizedBox(height: 10),
@@ -994,6 +1008,7 @@ class _SpotMap extends StatelessWidget {
           child: SizedBox(
             height: 340,
             child: FlutterMap(
+              mapController: map,
               options: MapOptions(
                 initialCameraFit: points.length == 1
                     ? null
@@ -1004,34 +1019,41 @@ class _SpotMap extends StatelessWidget {
                 initialCenter: points.first,
                 initialZoom: 12,
                 backgroundColor: spotsMapCanvasColor,
+                onTap: (_, _) {
+                  if (expandedSpotId != null) {
+                    setState(() => expandedSpotId = null);
+                  }
+                },
+                onPositionChanged: (camera, _) {
+                  if (expandedSpotId != null && camera.zoom < 16.0) {
+                    setState(() => expandedSpotId = null);
+                  }
+                },
               ),
               children: [
                 const SpotsMapTileLayer(),
-                MarkerLayer(
-                  markers: [
-                    for (final g in groupSpotsByPlace(spots))
-                      () {
-                        final s = g.representative(spots);
-                        return Marker(
-                          point: LatLng(s.lat, s.lng),
-                          width: SpotsMapPin.markerWidth(38),
-                          height: SpotsMapPin.markerHeight(38),
-                          alignment: Alignment.topCenter,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => openSpot(context, s, repo, () {}),
-                            child: SpotsMapPin(
-                              categoryKey: s.category,
-                              color: categoryOf(s.category).color,
-                              size: 38,
-                            ),
-                          ),
-                        );
-                      }(),
-                  ],
+                SpotsClusterPinsLayer(
+                  spots: widget.spots,
+                  mapController: map,
+                  pinSize: 38,
+                  expandedSpotId: expandedSpotId,
+                  onExpandedChanged: (id) =>
+                      setState(() => expandedSpotId = id),
+                  onSelectGroup: (_, s) =>
+                      openSpot(context, s, widget.repo, () {}),
+                  singleBuilder: (_, _, s, _) => GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => openSpot(context, s, widget.repo, () {}),
+                    child: SpotsMapPin(
+                      categoryKey: s.category,
+                      color: categoryOf(s.category).color,
+                      size: 38,
+                    ),
+                  ),
                 ),
                 SpotsMapLabelsLayer(
-                  spots: spots,
+                  spots: widget.spots,
+                  expandedSpotId: expandedSpotId,
                   pinSize: 38,
                   activeScale: 1.0,
                   topInset: 8,

@@ -5,6 +5,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 
 import '../spot.dart';
+import 'motion.dart';
+import 'spot_icons.dart';
 import 'theme.dart';
 
 /// Warna latar kanvas peta sebelum ubin selesai dimuat agar menyatu dengan
@@ -897,6 +899,7 @@ class SpotsMapLabelsLayer extends StatelessWidget {
     super.key,
     required this.spots,
     this.focusedIndex = -1,
+    this.expandedSpotId,
     this.userPoint,
     this.pinSize = 42,
     this.activeScale = 1.14,
@@ -906,6 +909,7 @@ class SpotsMapLabelsLayer extends StatelessWidget {
 
   final List<Spot> spots;
   final int focusedIndex;
+  final String? expandedSpotId;
   final LatLng? userPoint;
   final double pinSize, activeScale, topInset, bottomInset;
 
@@ -927,6 +931,7 @@ class SpotsMapLabelsLayer extends StatelessWidget {
           camera: camera,
           spots: spots,
           focusedIndex: focusedIndex,
+          expandedSpotId: expandedSpotId,
           userPoint: userPoint,
           pinSize: pinSize,
           activeScale: activeScale,
@@ -943,6 +948,7 @@ class _SpotsMapLabelsPainter extends CustomPainter {
     required this.camera,
     required this.spots,
     required this.focusedIndex,
+    required this.expandedSpotId,
     required this.userPoint,
     required this.pinSize,
     required this.activeScale,
@@ -953,6 +959,7 @@ class _SpotsMapLabelsPainter extends CustomPainter {
   final MapCamera camera;
   final List<Spot> spots;
   final int focusedIndex;
+  final String? expandedSpotId;
   final LatLng? userPoint;
   final double pinSize, activeScale, topInset, bottomInset;
 
@@ -967,7 +974,17 @@ class _SpotsMapLabelsPainter extends CustomPainter {
     if (safe.width < 40 || safe.height < 24) return;
 
     final viewport = Offset.zero & size;
-    final groups = groupSpotsByPlace(spots);
+    final layout = computeMapPinLayout(
+      spots: spots,
+      project: (p) => camera.projectAtZoom(p, camera.zoom),
+      unproject: (px) => camera.unprojectAtZoom(px, camera.zoom),
+      minWidthPx: SpotsMapPin.markerWidth(pinSize) + 8.0,
+      minHeightPx: SpotsMapPin.markerHeight(pinSize) + 8.0,
+      focusedIndex: focusedIndex,
+      expandedSpotId: expandedSpotId,
+      viewportSize: size,
+      viewportOrigin: camera.pixelOrigin,
+    );
     final obstacles = <Rect>[];
 
     // Hindari menimpa titik lokasi biru pengguna (_MeDot)
@@ -980,42 +997,41 @@ class _SpotsMapLabelsPainter extends CustomPainter {
       }
     }
 
-    final activeGroups = <MapPlaceGroup>[];
-    final idleGroups = <MapPlaceGroup>[];
-    for (final g in groups) {
-      if (g.isActive(focusedIndex)) {
-        activeGroups.add(g);
-      } else {
-        idleGroups.add(g);
-      }
-    }
-    final orderedGroups = [...activeGroups, ...idleGroups];
+    final orderedItems = [
+      for (final item in layout.items)
+        if (item.isActive(focusedIndex)) item,
+      for (final item in layout.items)
+        if (!item.isActive(focusedIndex)) item,
+    ];
 
-    final projected = <MapPlaceGroup, (Spot rep, Offset tip, Rect pinRect)>{};
-    for (final g in orderedGroups) {
-      final rep = g.representative(spots, focusedIndex);
-      final active = g.isActive(focusedIndex);
-      final tip = camera.latLngToScreenOffset(LatLng(rep.lat, rep.lng));
-      final scale = active ? activeScale : 1.0;
-      final pRect = chibiPinBounds(tipAnchor: tip, size: pinSize * scale);
-      if (!viewport.inflate(48).overlaps(pRect)) continue;
-      obstacles.add(pRect);
-      projected[g] = (rep, tip, pRect);
+    final clusterR = _clusterBadgeDiameter(pinSize) * .5 + 2.0;
+    final projected = <(SpotsClusterItem item, Offset pos, Rect rect)>[];
+    for (final item in orderedItems) {
+      final pos = camera.latLngToScreenOffset(item.anchor);
+      final active = item.isActive(focusedIndex);
+      final rect = item.isCluster
+          ? Rect.fromCircle(center: pos, radius: clusterR)
+          : chibiPinBounds(
+              tipAnchor: pos,
+              size: pinSize * (active ? activeScale : 1.0),
+            );
+      if (!viewport.inflate(48).overlaps(rect)) continue;
+      obstacles.add(rect);
+      projected.add((item, pos, rect));
     }
 
     final requests = <PinLabelRequest>[];
-    for (final g in orderedGroups) {
-      final entry = projected[g];
-      if (entry == null) continue;
-      final (rep, tip, pRect) = entry;
+    for (final (item, pos, rect) in projected) {
+      if (item.isCluster) continue;
+      final rep = item.primaryGroup.representative(spots, focusedIndex);
       final cat = categoryOf(rep.category);
       requests.add(
         PinLabelRequest(
-          tipAnchor: tip,
-          pinRect: pRect,
+          tipAnchor: pos,
+          pinRect: rect,
           color: cat.color,
           label: rep.title,
-          active: g.isActive(focusedIndex),
+          active: item.isActive(focusedIndex),
         ),
       );
     }
@@ -1033,8 +1049,692 @@ class _SpotsMapLabelsPainter extends CustomPainter {
       old.camera != camera ||
       old.spots != spots ||
       old.focusedIndex != focusedIndex ||
+      old.expandedSpotId != expandedSpotId ||
       old.userPoint != userPoint ||
       old.pinSize != pinSize ||
       old.topInset != topInset ||
       old.bottomInset != bottomInset;
 }
+
+double _clusterBadgeDiameter(double pinSize) =>
+    math.max(44.0, math.min(SpotsMapPin.markerWidth(pinSize), 52.0));
+
+/// Satu elemen tata letak peta setelah pengelompokan tempat dan anti-tumpuk layar:
+/// berisi 1 tempat (`isCluster == false`) atau beberapa tempat berdekatan.
+class SpotsClusterItem {
+  const SpotsClusterItem({
+    required this.groups,
+    required this.representative,
+    required this.anchor,
+    required this.center,
+    this.isSpiderfied = false,
+  });
+
+  final List<MapPlaceGroup> groups;
+  final Spot representative;
+  final LatLng anchor;
+  final LatLng center;
+  final bool isSpiderfied;
+
+  bool get isCluster => groups.length > 1;
+  int get placeCount => groups.length;
+  MapPlaceGroup get primaryGroup => groups.first;
+  bool isActive(int focusedIndex) =>
+      focusedIndex >= 0 && groups.any((g) => g.isActive(focusedIndex));
+}
+
+class SpotsPinLayout {
+  const SpotsPinLayout({required this.items, required this.spiderLines});
+
+  final List<SpotsClusterItem> items;
+  final List<(LatLng, LatLng)> spiderLines;
+}
+
+class _PinClusterAcc {
+  _PinClusterAcc({
+    required MapPlaceGroup group,
+    required Spot rep,
+    required Offset pixel,
+  }) : groups = [group],
+       reps = [rep],
+       sumPx = pixel,
+       seedPx = pixel;
+
+  final List<MapPlaceGroup> groups;
+  final List<Spot> reps;
+  Offset sumPx;
+  Offset seedPx;
+
+  int get count => groups.length;
+  Offset get centroid => sumPx / count.toDouble();
+
+  void add(MapPlaceGroup g, Spot rep, Offset p) {
+    groups.add(g);
+    reps.add(rep);
+    sumPx += p;
+  }
+
+  void mergeFrom(_PinClusterAcc other) {
+    groups.addAll(other.groups);
+    reps.addAll(other.reps);
+    sumPx += other.sumPx;
+  }
+}
+
+bool _boxesOverlap(Offset a, Offset b, double minW, double minH) =>
+    (a.dx - b.dx).abs() < minW && (a.dy - b.dy).abs() < minH;
+
+/// Mengelompokkan grup tempat yang jarak layarnya kurang dari
+/// [minWidthPx] x [minHeightPx] agar pin tidak pernah saling menimpa, bahkan
+/// saat jumlah spot sangat banyak.
+SpotsPinLayout computeMapPinLayout({
+  required List<Spot> spots,
+  required Offset Function(LatLng point) project,
+  required LatLng Function(Offset pixel) unproject,
+  double minWidthPx = 62.0,
+  double minHeightPx = 64.0,
+  int focusedIndex = -1,
+  String? expandedSpotId,
+  int maxSpiderfyCount = 10,
+  Size viewportSize = Size.zero,
+  Offset viewportOrigin = Offset.zero,
+}) {
+  final placeGroups = groupSpotsByPlace(spots);
+  if (placeGroups.isEmpty) {
+    return const SpotsPinLayout(items: [], spiderLines: []);
+  }
+
+  final grid = <(int, int), List<_PinClusterAcc>>{};
+  final clusters = <_PinClusterAcc>[];
+
+  for (final group in placeGroups) {
+    final rep = group.representative(spots, focusedIndex);
+    final pt = project(LatLng(rep.lat, rep.lng));
+    final gx = (pt.dx / minWidthPx).floor();
+    final gy = (pt.dy / minHeightPx).floor();
+
+    _PinClusterAcc? hit;
+    var bestD2 = double.infinity;
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dy = -1; dy <= 1; dy++) {
+        final bucket = grid[(gx + dx, gy + dy)];
+        if (bucket == null) continue;
+        for (final acc in bucket) {
+          if (!_boxesOverlap(pt, acc.seedPx, minWidthPx, minHeightPx)) {
+            continue;
+          }
+          final d2 = (pt - acc.seedPx).distanceSquared;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            hit = acc;
+          }
+        }
+      }
+    }
+
+    if (hit != null) {
+      hit.add(group, rep, pt);
+    } else {
+      final created = _PinClusterAcc(group: group, rep: rep, pixel: pt);
+      clusters.add(created);
+      grid.putIfAbsent((gx, gy), () => []).add(created);
+    }
+  }
+
+  // Pass lanjutan berdasar centroid agar tidak ada dua cluster yang bersinggungan.
+  var current = clusters;
+  for (var pass = 0; pass < 4; pass++) {
+    final nextGrid = <(int, int), List<_PinClusterAcc>>{};
+    final next = <_PinClusterAcc>[];
+    var merged = false;
+
+    for (final g in current) {
+      final c = g.centroid;
+      final gx = (c.dx / minWidthPx).floor();
+      final gy = (c.dy / minHeightPx).floor();
+
+      _PinClusterAcc? hit;
+      var bestD2 = double.infinity;
+      for (var dx = -1; dx <= 1; dx++) {
+        for (var dy = -1; dy <= 1; dy++) {
+          final bucket = nextGrid[(gx + dx, gy + dy)];
+          if (bucket == null) continue;
+          for (final h in bucket) {
+            final hc = h.centroid;
+            if (!_boxesOverlap(c, hc, minWidthPx, minHeightPx)) continue;
+            final d2 = (c - hc).distanceSquared;
+            if (d2 < bestD2) {
+              bestD2 = d2;
+              hit = h;
+            }
+          }
+        }
+      }
+
+      if (hit != null) {
+        hit.mergeFrom(g);
+        merged = true;
+      } else {
+        next.add(g);
+        nextGrid.putIfAbsent((gx, gy), () => []).add(g);
+      }
+    }
+
+    current = next;
+    if (!merged) break;
+  }
+
+  _PinClusterAcc? toSpiderfy;
+  final nonExpandedCentroids = <Offset>[];
+  for (final g in current) {
+    if (expandedSpotId != null &&
+        g.count > 1 &&
+        g.count <= maxSpiderfyCount &&
+        g.reps.any((r) => r.id == expandedSpotId)) {
+      toSpiderfy = g;
+    } else {
+      nonExpandedCentroids.add(g.centroid);
+    }
+  }
+
+  bool inViewport(Offset px) {
+    if (viewportSize.isEmpty) return true;
+    final sx = px.dx - viewportOrigin.dx;
+    final sy = px.dy - viewportOrigin.dy;
+    const pad = 140.0;
+    return sx >= -pad &&
+        sx <= viewportSize.width + pad &&
+        sy >= -pad &&
+        sy <= viewportSize.height + pad;
+  }
+
+  final items = <SpotsClusterItem>[];
+  final spiderLines = <(LatLng, LatLng)>[];
+
+  for (final g in current) {
+    if (identical(g, toSpiderfy)) {
+      final centerPx = g.centroid;
+      final centerLatLng = unproject(centerPx);
+      final offsets = _spiderOffsets(
+        centerPx,
+        g.count,
+        nonExpandedCentroids,
+        minWidthPx + 1.0,
+        minHeightPx + 1.0,
+      );
+      for (var j = 0; j < g.count; j++) {
+        final pinPx = offsets[j];
+        if (!inViewport(pinPx) && !inViewport(centerPx)) continue;
+        final pinLatLng = unproject(pinPx);
+        spiderLines.add((centerLatLng, pinLatLng));
+        items.add(
+          SpotsClusterItem(
+            groups: [g.groups[j]],
+            representative: g.reps[j],
+            anchor: pinLatLng,
+            center: centerLatLng,
+            isSpiderfied: true,
+          ),
+        );
+      }
+      continue;
+    }
+
+    final cPx = g.centroid;
+    if (!inViewport(cPx)) continue;
+    final rep = g.count == 1
+        ? g.reps.first
+        : g.groups
+            .firstWhere(
+              (gr) => gr.isActive(focusedIndex),
+              orElse: () => g.groups.first,
+            )
+            .representative(spots, focusedIndex);
+    final pos = g.count == 1
+        ? LatLng(g.reps.first.lat, g.reps.first.lng)
+        : unproject(cPx);
+    items.add(
+      SpotsClusterItem(
+        groups: List.unmodifiable(g.groups),
+        representative: rep,
+        anchor: pos,
+        center: pos,
+      ),
+    );
+  }
+
+  return SpotsPinLayout(items: items, spiderLines: spiderLines);
+}
+
+List<Offset> _ringPoints(
+  Offset center,
+  double radius,
+  int count,
+  double start,
+) => [
+  for (var j = 0; j < count; j++)
+    center +
+        Offset(
+          math.cos(start + (2 * math.pi * j) / count) * radius,
+          math.sin(start + (2 * math.pi * j) / count) * radius,
+        ),
+];
+
+bool _anySelfOverlap(List<Offset> pts, double minW, double minH) {
+  for (var a = 0; a < pts.length; a++) {
+    for (var b = a + 1; b < pts.length; b++) {
+      if (_boxesOverlap(pts[a], pts[b], minW, minH)) return true;
+    }
+  }
+  return false;
+}
+
+List<Offset> _spiderOffsets(
+  Offset center,
+  int count,
+  List<Offset> others,
+  double minW,
+  double minH,
+) {
+  List<Offset> buildForAngle(double start) {
+    if (count <= 6) {
+      var r = 52.0;
+      for (var step = 0; step < 30; step++) {
+        final pts = _ringPoints(center, r, count, start);
+        if (!_anySelfOverlap(pts, minW, minH)) return pts;
+        r += 4.0;
+      }
+      return _ringPoints(center, r, count, start);
+    }
+
+    const innerCount = 4;
+    final outerCount = count - innerCount;
+    var r1 = 56.0;
+    while (_anySelfOverlap(
+          _ringPoints(center, r1, innerCount, start),
+          minW,
+          minH,
+        ) &&
+        r1 < 160) {
+      r1 += 4.0;
+    }
+    final inner = _ringPoints(center, r1, innerCount, start);
+    var r2 = r1 + math.max(minW, minH) * 0.9;
+    for (var step = 0; step < 35; step++) {
+      final outer = _ringPoints(
+        center,
+        r2,
+        outerCount,
+        start + math.pi / outerCount,
+      );
+      final combined = [...inner, ...outer];
+      if (!_anySelfOverlap(combined, minW, minH)) return combined;
+      r2 += 4.0;
+    }
+    return [
+      ...inner,
+      ..._ringPoints(center, r2, outerCount, start + math.pi / outerCount),
+    ];
+  }
+
+  var best = buildForAngle(-math.pi / 2);
+  if (others.isEmpty) return best;
+
+  var bestHits = 1 << 20;
+  for (var step = 0; step < 8; step++) {
+    final pts = buildForAngle(-math.pi / 2 + (step * math.pi) / 8);
+    var hits = 0;
+    for (final p in pts) {
+      for (final o in others) {
+        if (_boxesOverlap(p, o, minW, minH)) hits++;
+      }
+    }
+    if (hits < bestHits) {
+      bestHits = hits;
+      best = pts;
+      if (hits == 0) break;
+    }
+  }
+  return best;
+}
+
+/// Layer pin peta anti-tumpuk (clustering otomatis + spiderfy + sheet daftar).
+class SpotsClusterPinsLayer extends StatelessWidget {
+  const SpotsClusterPinsLayer({
+    super.key,
+    required this.spots,
+    required this.mapController,
+    required this.onSelectGroup,
+    required this.singleBuilder,
+    this.pinSize = 44.0,
+    this.focusedIndex = -1,
+    this.expandedSpotId,
+    this.onExpandedChanged,
+    this.maxZoom = 17.5,
+    this.maxSpiderfyCount = 10,
+  });
+
+  final List<Spot> spots;
+  final MapController mapController;
+  final void Function(MapPlaceGroup group, Spot spot) onSelectGroup;
+  final Widget Function(
+    BuildContext context,
+    MapPlaceGroup group,
+    Spot spot,
+    bool active,
+  )
+  singleBuilder;
+  final double pinSize;
+  final int focusedIndex;
+  final String? expandedSpotId;
+  final ValueChanged<String?>? onExpandedChanged;
+  final double maxZoom;
+  final int maxSpiderfyCount;
+
+  @override
+  Widget build(BuildContext context) {
+    if (spots.isEmpty) return const SizedBox.shrink();
+    final camera = MapCamera.of(context);
+    final minW = SpotsMapPin.markerWidth(pinSize) + 8.0;
+    final minH = SpotsMapPin.markerHeight(pinSize) + 8.0;
+
+    final layout = computeMapPinLayout(
+      spots: spots,
+      project: (p) => camera.projectAtZoom(p, camera.zoom),
+      unproject: (px) => camera.unprojectAtZoom(px, camera.zoom),
+      minWidthPx: minW,
+      minHeightPx: minH,
+      focusedIndex: focusedIndex,
+      expandedSpotId: expandedSpotId,
+      maxSpiderfyCount: maxSpiderfyCount,
+      viewportSize: camera.size,
+      viewportOrigin: camera.pixelOrigin,
+    );
+
+    final ordered = [
+      for (final item in layout.items)
+        if (!item.isActive(focusedIndex)) item,
+      for (final item in layout.items)
+        if (item.isActive(focusedIndex)) item,
+    ];
+
+    final badgeDiameter = _clusterBadgeDiameter(pinSize);
+    final mw = SpotsMapPin.markerWidth(pinSize);
+    final mh = SpotsMapPin.markerHeight(pinSize);
+
+    return Stack(
+      children: [
+        if (layout.spiderLines.isNotEmpty)
+          PolylineLayer(
+            polylines: [
+              for (final pair in layout.spiderLines)
+                Polyline(
+                  points: [pair.$1, pair.$2],
+                  color: ink.withValues(alpha: .42),
+                  strokeWidth: 2,
+                  pattern: const StrokePattern.dotted(spacingFactor: 1.5),
+                ),
+            ],
+          ),
+        MarkerLayer(
+          markers: [
+            for (final item in ordered)
+              item.isCluster
+                  ? Marker(
+                      point: item.anchor,
+                      width: badgeDiameter,
+                      height: badgeDiameter,
+                      alignment: Alignment.center,
+                      child: _SpotsClusterBadge(
+                        count: item.placeCount,
+                        size: badgeDiameter,
+                        active: item.isActive(focusedIndex),
+                        onTap: () => _onClusterTap(context, camera, item, minW, minH),
+                      ),
+                    )
+                  : Marker(
+                      point: item.anchor,
+                      width: mw,
+                      height: mh,
+                      alignment: Alignment.topCenter,
+                      child: singleBuilder(
+                        context,
+                        item.primaryGroup,
+                        item.representative,
+                        item.isActive(focusedIndex),
+                      ),
+                    ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _onClusterTap(
+    BuildContext context,
+    MapCamera camera,
+    SpotsClusterItem item,
+    double minW,
+    double minH,
+  ) {
+    final points = [
+      for (final g in item.groups)
+        LatLng(spots[g.indices.first].lat, spots[g.indices.first].lng),
+    ];
+
+    // Cek apakah titik-titik tempat ini bisa terpisah bila kamera dizoom ke bounds.
+    var minX = double.infinity;
+    var maxX = -double.infinity;
+    var minY = double.infinity;
+    var maxY = -double.infinity;
+    for (final p in points) {
+      final px = camera.projectAtZoom(p, maxZoom);
+      if (px.dx < minX) minX = px.dx;
+      if (px.dx > maxX) maxX = px.dx;
+      if (px.dy < minY) minY = px.dy;
+      if (px.dy > maxY) maxY = px.dy;
+    }
+    final separableByZoom =
+        camera.zoom < maxZoom - 0.1 &&
+        ((maxX - minX) >= minW * 0.85 || (maxY - minY) >= minH * 0.85);
+
+    if (separableByZoom) {
+      onExpandedChanged?.call(null);
+      mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints(points),
+          padding: const EdgeInsets.all(84),
+          maxZoom: maxZoom,
+        ),
+      );
+      return;
+    }
+
+    if (item.placeCount <= maxSpiderfyCount && onExpandedChanged != null) {
+      onExpandedChanged!(item.representative.id);
+      mapController.move(
+        item.center,
+        math.max(camera.zoom, maxZoom - 0.3),
+      );
+      return;
+    }
+
+    showClusterSpotsSheet(
+      context,
+      spots: spots,
+      groups: item.groups,
+      onPick: onSelectGroup,
+    );
+  }
+}
+
+class _SpotsClusterBadge extends StatelessWidget {
+  const _SpotsClusterBadge({
+    required this.count,
+    required this.size,
+    required this.active,
+    required this.onTap,
+  });
+
+  final int count;
+  final double size;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = active ? blue : piko;
+    final label = count > 99 ? '99+' : '$count';
+    return Semantics(
+      button: true,
+      label: '$count spot berdekatan',
+      child: Bouncy(
+        scale: .92,
+        onTap: onTap,
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(bg, Colors.white, .22)!,
+                bg,
+                Color.lerp(bg, const Color(0xFF0E183B), .22)!,
+              ],
+            ),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: active ? yellow : Colors.white,
+              width: 3,
+            ),
+            boxShadow: surfaceShadow,
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: foregroundOn(bg),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                  height: 1,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Menampilkan daftar tempat di dalam kelompok yang terlalu padat di satu titik.
+Future<void> showClusterSpotsSheet(
+  BuildContext context, {
+  required List<Spot> spots,
+  required List<MapPlaceGroup> groups,
+  required void Function(MapPlaceGroup group, Spot spot) onPick,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (sheetContext) => SafeArea(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(sheetContext).height * .65,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('${groups.length} spot di area ini', style: display(24)),
+            const SizedBox(height: 10),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: groups.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, j) {
+                  final group = groups[j];
+                  final spot = group.representative(spots);
+                  final category = categoryOf(spot.category);
+                  return Bouncy(
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      onPick(group, spot);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: pale,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: line),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: category.color,
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: SpotIcon(
+                              category.glyph,
+                              size: 20,
+                              color: Colors.white,
+                              tint: false,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  formatPlaceLabel(spot.title),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: title.copyWith(fontSize: 15),
+                                ),
+                                Text(
+                                  group.indices.length > 1
+                                      ? '${spot.city} · ${group.indices.length} postingan'
+                                      : spot.city,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: small,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Transform.flip(
+                            flipX: true,
+                            child: const SpotIcon(
+                              Glyph.back,
+                              size: 16,
+                              color: muted,
+                              tint: false,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
