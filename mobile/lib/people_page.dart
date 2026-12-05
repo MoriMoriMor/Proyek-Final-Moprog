@@ -99,32 +99,57 @@ class _FollowButtonState extends State<FollowButton> {
   );
 }
 
-/// Cari teman dan lihat saran orang untuk diikuti.
-class PeoplePage extends StatefulWidget {
-  const PeoplePage({super.key, required this.repo});
+/// Pencarian dan saran teman yang bisa dipakai mandiri atau di dalam halaman
+/// Jelajah terpadu.
+class PeopleSearchList extends StatefulWidget {
+  const PeopleSearchList({
+    super.key,
+    required this.repo,
+    required this.controller,
+    this.shrinkWrap = false,
+  });
+
   final SpotsRepository repo;
+  final TextEditingController controller;
+  final bool shrinkWrap;
+
   @override
-  State<PeoplePage> createState() => _PeoplePageState();
+  State<PeopleSearchList> createState() => _PeopleSearchListState();
 }
 
-class _PeoplePageState extends State<PeoplePage> {
-  final query = TextEditingController();
+class _PeopleSearchListState extends State<PeopleSearchList> {
   Timer? debounce;
   List<UserProfile> suggested = [], results = [];
   Set<String> following = {};
   bool loading = true, searching = false;
+  String lastQuery = '';
 
   @override
   void initState() {
     super.initState();
+    widget.controller.addListener(_onControllerChanged);
     loadSuggested();
+    final initial = widget.controller.text;
+    if (initial.trim().length >= 2) {
+      lastQuery = initial;
+      search(initial);
+    }
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     debounce?.cancel();
-    query.dispose();
     super.dispose();
+  }
+
+  void _onControllerChanged() {
+    final value = widget.controller.text;
+    if (value == lastQuery) return;
+    lastQuery = value;
+    setState(() {});
+    debounce?.cancel();
+    debounce = Timer(const Duration(milliseconds: 300), () => search(value));
   }
 
   Future<void> loadSuggested() async {
@@ -137,14 +162,9 @@ class _PeoplePageState extends State<PeoplePage> {
     }
   }
 
-  void onChanged(String value) {
-    debounce?.cancel();
-    debounce = Timer(const Duration(milliseconds: 300), () => search(value));
-  }
-
   Future<void> search(String value) async {
     if (value.trim().length < 2) {
-      setState(() => results = []);
+      if (mounted) setState(() => results = []);
       return;
     }
     setState(() => searching = true);
@@ -153,7 +173,7 @@ class _PeoplePageState extends State<PeoplePage> {
       final follows = await widget.repo.followingAmong([
         for (final p in found) p.id,
       ]);
-      if (!mounted || query.text != value) return;
+      if (!mounted || widget.controller.text != value) return;
       setState(() {
         results = found;
         following = {...following, ...follows};
@@ -163,102 +183,6 @@ class _PeoplePageState extends State<PeoplePage> {
     } finally {
       if (mounted) setState(() => searching = false);
     }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final typing = query.text.trim().length >= 2;
-    return Scaffold(
-      backgroundColor: pale,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
-              children: [
-                Row(
-                  children: [
-                    GlassButton(
-                      glyph: Glyph.back,
-                      label: 'Kembali',
-                      onTap: () => Navigator.maybePop(context),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text('Cari teman', style: display(30))),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: query,
-                  autofocus: true,
-                  onChanged: (v) {
-                    setState(() {});
-                    onChanged(v);
-                  },
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                  decoration: InputDecoration(
-                    hintText: 'Nama atau @username',
-                    fillColor: Colors.white,
-                    prefixIcon: const Padding(
-                      padding: EdgeInsets.all(13),
-                      child: SpotIcon(Glyph.search, size: 22, accent: yellow),
-                    ),
-                    suffixIcon: searching
-                        ? const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                if (typing) ...[
-                  if (results.isEmpty && !searching)
-                    const EmptyState(
-                      title: 'Belum ketemu.\nCoba nama lain?',
-                      mood: PikoMood.wow,
-                      kind: MascotKind.pino,
-                    )
-                  else
-                    for (final (i, person) in results.indexed)
-                      Rise(index: i, from: 10, child: _personRow(person)),
-                ] else ...[
-                  Text('Saran untuk kamu', style: display(22)),
-                  const SizedBox(height: 4),
-                  const Text('Orang yang aktif berbagi spot.', style: small),
-                  const SizedBox(height: 12),
-                  if (loading)
-                    const Shimmer(
-                      child: Column(
-                        children: [
-                          Bone(height: 64),
-                          SizedBox(height: 8),
-                          Bone(height: 64),
-                        ],
-                      ),
-                    )
-                  else if (suggested.isEmpty)
-                    const EmptyState(
-                      title: 'Kamu sudah\nmengikuti semuanya!',
-                      mood: PikoMood.love,
-                      kind: MascotKind.cici,
-                    )
-                  else
-                    for (final (i, person) in suggested.indexed)
-                      Rise(index: i, from: 10, child: _personRow(person)),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _personRow(UserProfile person) => Container(
@@ -283,9 +207,126 @@ class _PeoplePageState extends State<PeoplePage> {
             ),
     ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final typing = widget.controller.text.trim().length >= 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: widget.shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
+      children: [
+        if (typing) ...[
+          if (searching)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: LinearProgressIndicator(minHeight: 2.5),
+            ),
+          if (results.isEmpty && !searching)
+            const EmptyState(
+              title: 'Belum ketemu.\nCoba nama lain?',
+              mood: PikoMood.wow,
+              kind: MascotKind.pino,
+            )
+          else
+            for (final (i, person) in results.indexed)
+              Rise(index: i, from: 10, child: _personRow(person)),
+        ] else ...[
+          Text('Saran teman', style: display(22)),
+          const SizedBox(height: 4),
+          const Text('Orang yang aktif berbagi spot.', style: small),
+          const SizedBox(height: 12),
+          if (loading)
+            const Shimmer(
+              child: Column(
+                children: [
+                  Bone(height: 64),
+                  SizedBox(height: 8),
+                  Bone(height: 64),
+                ],
+              ),
+            )
+          else if (suggested.isEmpty)
+            const EmptyState(
+              title: 'Kamu sudah\nmengikuti semuanya!',
+              mood: PikoMood.love,
+              kind: MascotKind.cici,
+            )
+          else
+            for (final (i, person) in suggested.indexed)
+              Rise(index: i, from: 10, child: _personRow(person)),
+        ],
+      ],
+    );
+  }
 }
 
-/// Panel bawah sidebar desktop: level yang jelas dan saran teman.
+/// Cari teman dan lihat saran orang untuk diikuti.
+class PeoplePage extends StatefulWidget {
+  const PeoplePage({super.key, required this.repo});
+  final SpotsRepository repo;
+  @override
+  State<PeoplePage> createState() => _PeoplePageState();
+}
+
+class _PeoplePageState extends State<PeoplePage> {
+  final query = TextEditingController();
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: pale,
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
+            children: [
+              Row(
+                children: [
+                  GlassButton(
+                    glyph: Glyph.back,
+                    label: 'Kembali',
+                    onTap: () => Navigator.maybePop(context),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('Cari teman', style: display(30))),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: query,
+                autofocus: true,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+                decoration: const InputDecoration(
+                  hintText: 'Nama atau @username',
+                  fillColor: Colors.white,
+                  prefixIcon: Padding(
+                    padding: EdgeInsets.all(13),
+                    child: SpotIcon(Glyph.search, size: 22, accent: yellow),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              PeopleSearchList(
+                repo: widget.repo,
+                controller: query,
+                shrinkWrap: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Panel bawah sidebar desktop: saran teman ringkas.
 class RailExtras extends StatefulWidget {
   const RailExtras({super.key, required this.repo});
   final SpotsRepository repo;
@@ -374,60 +415,7 @@ class _RailExtrasState extends State<RailExtras> {
               ],
             ),
           ),
-        const SizedBox(height: 14),
       ],
-      ListenableBuilder(
-        listenable: GameState.instance,
-        builder: (context, _) {
-          final game = GameState.instance;
-          return Bouncy(
-            onTap: () => openQuests(context),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-              decoration: BoxDecoration(
-                color: pale,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Level ${game.level}',
-                        style: const TextStyle(fontWeight: FontWeight.w900),
-                      ),
-                      const Spacer(),
-                      const SpotIcon(
-                        Glyph.fire,
-                        size: 16,
-                        color: Color(0xFFD9541E),
-                        accent: Color(0xFFFFB648),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${game.streak} hari',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 12.5,
-                          color: Color(0xFFD9541E),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const XpBar(height: 10),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${game.xp % GameState.perLevel}/${GameState.perLevel} XP · misi ${game.questsDone}/${quests.length}',
-                    style: small.copyWith(fontSize: 11.5),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
     ],
   );
 }

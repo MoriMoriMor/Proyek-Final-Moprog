@@ -279,22 +279,11 @@ class _SpotCardState extends State<SpotCard>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          spot.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: title,
-                        ),
-                      ),
-                      if (spot.rating != null) ...[
-                        const SizedBox(width: 8),
-                        _RatingBadge(spot.rating!),
-                      ],
-                    ],
+                  Text(
+                    spot.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: title,
                   ),
                   const SizedBox(height: 6),
                   GestureDetector(
@@ -428,36 +417,6 @@ class _Count extends StatelessWidget {
       compact(value),
       key: ValueKey(value),
       style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
-    ),
-  );
-}
-
-class _RatingBadge extends StatelessWidget {
-  const _RatingBadge(this.rating);
-  final double rating;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 2),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SpotIcon(
-          Glyph.star,
-          size: 17,
-          color: Color(0xFFB77A0E),
-          accent: yellow,
-          solid: true,
-        ),
-        const SizedBox(width: 4),
-        Text(
-          rating.toStringAsFixed(1),
-          style: const TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 13.5,
-            color: ink,
-          ),
-        ),
-      ],
     ),
   );
 }
@@ -770,7 +729,6 @@ class _SpotDetailState extends State<SpotDetail> {
   late Future<List<Spot>> place = widget.spot.placeId == null
       ? Future.value(const <Spot>[])
       : widget.repo.placeSpots(widget.spot.placeId!);
-  int myRating = 0;
   int commentCount = 0;
   bool sending = false;
 
@@ -807,26 +765,6 @@ class _SpotDetailState extends State<SpotDetail> {
       if (mounted) message(context, friendlyError(e));
     } finally {
       if (mounted) setState(() => sending = false);
-    }
-  }
-
-  Future<void> rate(int score) async {
-    if (widget.repo.userId == null) {
-      await openAuth(context, widget.repo);
-      return;
-    }
-    final before = myRating;
-    setState(() => myRating = score);
-    HapticFeedback.selectionClick();
-    try {
-      await widget.repo.rate(widget.spot.id, score);
-      if (before == 0) GameState.instance.track('rate');
-      widget.onChanged();
-    } catch (e) {
-      if (mounted) {
-        setState(() => myRating = before);
-        message(context, friendlyError(e));
-      }
     }
   }
 
@@ -1269,16 +1207,6 @@ class _SpotDetailState extends State<SpotDetail> {
                             label: 'komentar',
                           ),
                         ),
-                        Container(width: 1, height: 28, color: line),
-                        Expanded(
-                          child: _StatTile(
-                            glyph: Glyph.star,
-                            color: caramel,
-                            value: spot.rating?.toStringAsFixed(1) ?? '—',
-                            label: 'rating',
-                            solidIcon: spot.rating != null,
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -1333,10 +1261,6 @@ class _SpotDetailState extends State<SpotDetail> {
                   ),
                 ),
               ],
-              const SizedBox(height: 28),
-              Text('Kasih bintang', style: display(22)),
-              const SizedBox(height: 10),
-              _StarPicker(value: myRating, onChanged: rate),
               const SizedBox(height: 28),
               Row(
                 children: [
@@ -1489,13 +1413,12 @@ class _StatTile extends StatelessWidget {
     required this.value,
     required this.label,
     this.active = false,
-    this.solidIcon = false,
     this.onTap,
   });
   final Glyph glyph;
   final Color color;
   final String value, label;
-  final bool active, solidIcon;
+  final bool active;
   final VoidCallback? onTap;
 
   @override
@@ -1522,7 +1445,6 @@ class _StatTile extends StatelessWidget {
               color: active ? Colors.white : edgeOf(color),
               accent: active ? Colors.white : color,
               tint: false,
-              solid: !active && solidIcon,
             ),
             const SizedBox(width: 7),
             Flexible(
@@ -1560,40 +1482,6 @@ class _StatTile extends StatelessWidget {
         ),
       ),
     ),
-  );
-}
-
-class _StarPicker extends StatelessWidget {
-  const _StarPicker({required this.value, required this.onChanged});
-  final int value;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: List.generate(5, (i) {
-      final on = i < value;
-      return Padding(
-        padding: const EdgeInsets.only(right: 4),
-        child: PopToggle(
-          active: on,
-          label: 'Beri ${i + 1} bintang',
-          size: 50,
-          colors: const [yellow, caramel, coral],
-          onTap: () => onChanged(i + 1),
-          builder: (on) => AnimatedRotation(
-            turns: on ? .1 : 0,
-            duration: Duration(milliseconds: 250 + i * 60),
-            curve: Curves.easeOutBack,
-            child: SpotIcon(
-              Glyph.star,
-              size: 38,
-              color: on ? const Color(0xFFB77A0E) : const Color(0xFFC3C9DC),
-              accent: on ? yellow : const Color(0xFFEFF1F8),
-            ),
-          ),
-        ),
-      );
-    }),
   );
 }
 

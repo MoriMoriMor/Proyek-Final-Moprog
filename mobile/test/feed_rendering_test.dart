@@ -32,7 +32,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
     }
     expect(locationReply.isCompleted, isFalse);
-    expect(find.text('Lagi viral'), findsOneWidget);
+    expect(find.byType(SpotCard), findsWidgets);
     await t.pumpWidget(const SizedBox());
     locationReply.complete(false);
     await t.pump(const Duration(seconds: 2));

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'spots_repository.dart';
@@ -172,9 +171,8 @@ class GameState extends ChangeNotifier {
       claimed.clear();
       _prefs?.setString('quest_day', today);
     }
-    final before = level;
-    var gained = _xpFor[action] ?? 1;
-    Quest? finished;
+    final gained = _xpFor[action] ?? 1;
+    var extra = 0;
     for (final q in quests) {
       if (q.key != action || claimed.contains(q.key)) continue;
       final value = (progress[q.key] ?? 0) + 1;
@@ -183,18 +181,12 @@ class GameState extends ChangeNotifier {
       if (value >= q.target) {
         claimed.add(q.key);
         _prefs?.setBool('c_${q.key}', true);
-        gained += q.xp;
-        finished = q;
+        extra += q.xp;
       }
     }
-    xp += gained;
+    xp += gained + extra;
     _prefs?.setInt('xp', xp);
     notifyListeners();
-    if (action != 'reel' || finished != null) _toast('+$gained XP');
-    if (finished != null) _questBanner(finished);
-    if (level > before) {
-      Future.delayed(const Duration(milliseconds: 900), () => _levelUp(level));
-    }
     unawaited(_syncAction(action, today));
   }
 
@@ -210,55 +202,6 @@ class GameState extends ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {}
-  }
-
-  OverlayState? get _overlay => rootNavigator.currentState?.overlay;
-
-  OverlayEntry? _toastEntry;
-  void _toast(String text) {
-    final overlay = _overlay;
-    if (overlay == null) return;
-    _toastEntry?.remove();
-    final entry = OverlayEntry(builder: (_) => _XpToast(text: text));
-    _toastEntry = entry;
-    overlay.insert(entry);
-    Timer(const Duration(milliseconds: 1300), () {
-      if (_toastEntry == entry) _toastEntry = null;
-      if (entry.mounted) entry.remove();
-    });
-  }
-
-  void _questBanner(Quest quest) {
-    final overlay = _overlay;
-    if (overlay == null) return;
-    HapticFeedback.mediumImpact();
-    late OverlayEntry entry;
-    entry = OverlayEntry(
-      builder: (_) => _QuestBanner(quest: quest, onDone: () => entry.remove()),
-    );
-    overlay.insert(entry);
-  }
-
-  void _levelUp(int value) {
-    final context = rootNavigator.currentContext;
-    if (context == null) return;
-    HapticFeedback.heavyImpact();
-    showCelebration(
-      context,
-      title: 'Level $value!',
-      subtitle: 'Makin jago nyari spot.',
-      color: grape,
-      badge: const MascotCrew(
-        kinds: [MascotKind.cici, MascotKind.piko, MascotKind.bobi],
-        size: 96,
-        mood: MascotMood.laugh,
-      ),
-      actionLabel: 'Pamerin ke teman',
-      onAction: () {
-        final ctx = rootNavigator.currentContext;
-        if (ctx != null) onShareAchievement?.call(ctx);
-      },
-    );
   }
 }
 
@@ -383,154 +326,6 @@ class _CelebrationState extends State<_Celebration> {
           ),
           const Positioned.fill(child: IgnorePointer(child: Confetti())),
         ],
-      ),
-    ),
-  );
-}
-
-class _XpToast extends StatelessWidget {
-  const _XpToast({required this.text});
-  final String text;
-  @override
-  Widget build(BuildContext context) => Positioned(
-    left: 0,
-    right: 0,
-    bottom: MediaQuery.paddingOf(context).bottom + 108,
-    child: IgnorePointer(
-      child: Center(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 1250),
-          builder: (_, t, child) {
-            final rise = Curves.easeOutBack.transform(math.min(1, t * 2.5));
-            final fade = t < .75 ? 1.0 : 1 - (t - .75) / .25;
-            return Opacity(
-              opacity: fade.clamp(0, 1),
-              child: Transform.translate(
-                offset: Offset(0, 30 * (1 - rise) - t * 18),
-                child: Transform.scale(scale: .6 + rise * .4, child: child),
-              ),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
-            decoration: BoxDecoration(
-              color: yellow,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: ink, width: 2),
-              boxShadow: const [BoxShadow(color: ink, offset: Offset(0, 3))],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SpotIcon(Glyph.sparkle, size: 18, accent: Colors.white),
-                const SizedBox(width: 4),
-                Text(
-                  text,
-                  style: const TextStyle(
-                    fontFamily: fontBody,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 15,
-                    color: ink,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _QuestBanner extends StatefulWidget {
-  const _QuestBanner({required this.quest, required this.onDone});
-  final Quest quest;
-  final VoidCallback onDone;
-  @override
-  State<_QuestBanner> createState() => _QuestBannerState();
-}
-
-class _QuestBannerState extends State<_QuestBanner>
-    with SingleTickerProviderStateMixin {
-  late final controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2800),
-  )..forward().whenComplete(widget.onDone);
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Positioned(
-    left: 16,
-    right: 16,
-    top: MediaQuery.paddingOf(context).top + 10,
-    child: AnimatedBuilder(
-      animation: controller,
-      builder: (context, child) {
-        final t = controller.value;
-        final inT = Curves.elasticOut.transform(math.min(1, t * 3));
-        final out = t > .85 ? (t - .85) / .15 : 0.0;
-        return Transform.translate(
-          offset: Offset(0, -120 * (1 - inT) - 120 * out),
-          child: child,
-        );
-      },
-      child: Material(
-        color: Colors.transparent,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(10, 10, 18, 10),
-              decoration: BoxDecoration(
-                color: widget.quest.color,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: edgeOf(widget.quest.color),
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  const Mascot(
-                    kind: MascotKind.cici,
-                    size: 54,
-                    mood: MascotMood.laugh,
-                    wave: true,
-                    interactive: false,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Misi beres!',
-                          style: display(20, color: Colors.white),
-                        ),
-                        Text(
-                          '${widget.quest.label} · +${widget.quest.xp} XP',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     ),
   );

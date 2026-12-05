@@ -14,7 +14,6 @@ import 'spot.dart';
 import 'spot_views.dart';
 import 'spots_repository.dart';
 import 'ui/motion.dart';
-import 'ui/piko.dart';
 import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
@@ -69,9 +68,7 @@ class _ReelsViewState extends State<ReelsView> {
     if (widget.loading && widget.spots.isEmpty) {
       return const ColoredBox(
         color: ink,
-        child: Center(
-          child: Piko(size: 120, mood: PikoMood.wow, kind: MascotKind.pino),
-        ),
+        child: Center(child: CircularProgressIndicator(color: Colors.white)),
       );
     }
     if (widget.spots.isEmpty) {
@@ -81,8 +78,8 @@ class _ReelsViewState extends State<ReelsView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Piko(size: 120, mood: PikoMood.sleepy),
-              SizedBox(height: 14),
+              SpotIcon(Glyph.play, size: 52, color: Colors.white, tint: false),
+              SizedBox(height: 12),
               Text(
                 'Belum ada reels.',
                 style: TextStyle(
@@ -146,11 +143,6 @@ class _ReelsViewState extends State<ReelsView> {
                           'Reels',
                           style: display(26, color: Colors.white, height: 1),
                         ),
-                      ),
-                      const Spacer(),
-                      StreakChip(
-                        dark: true,
-                        onTap: () => openQuests(context),
                       ),
                     ],
                   ),
@@ -385,7 +377,6 @@ class _ReelPageState extends State<ReelPage> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final spot = widget.spot;
-    final category = categoryOf(spot.category);
     final media = spot.media.isEmpty
         ? null
         : spot.media[index.clamp(0, spot.media.length - 1)];
@@ -627,24 +618,6 @@ class _ReelPageState extends State<ReelPage> with TickerProviderStateMixin {
                       onTap: () => widget.onOpenStore(spot.storeId!),
                     ),
                   ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Mascot(kind: category.mascot, size: 52, wave: true),
-                    const SizedBox(width: 6),
-                    CategorySticker(category),
-                    const SizedBox(width: 10),
-                    if (spot.distanceKm != null)
-                      Pill(
-                        color: darkGlassFill,
-                        child: Text(
-                          distanceLabel(spot.distanceKm!),
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
                 Text(
                   spot.title,
                   maxLines: 2,
@@ -653,7 +626,12 @@ class _ReelPageState extends State<ReelPage> with TickerProviderStateMixin {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${spot.author} · ${spot.city}${spot.rating == null ? '' : ' · ${spot.rating!.toStringAsFixed(1)}/5'}',
+                  [
+                    spot.author,
+                    spot.city,
+                    if (spot.distanceKm != null)
+                      distanceLabel(spot.distanceKm!),
+                  ].join(' · '),
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,

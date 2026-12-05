@@ -576,8 +576,6 @@ class _Documentation extends StatelessWidget {
                   _Count(Glyph.heart, coral, compact(spot.likes)),
                   _Count(Glyph.bookmark, caramel, compact(spot.saves)),
                   _Count(Glyph.chat, piko, compact(spot.comments)),
-                  if (spot.rating != null)
-                    _Count(Glyph.star, yellow, spot.rating!.toStringAsFixed(1)),
                 ],
               ),
             ],

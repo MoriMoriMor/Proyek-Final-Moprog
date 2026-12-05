@@ -12,7 +12,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'create_spot_screen.dart';
 import 'demo_repository.dart';
 import 'game.dart';
-import 'market.dart';
 import 'market_screens.dart';
 import 'people_page.dart';
 import 'profile_page.dart';
@@ -160,9 +159,8 @@ class _SpotsShellState extends State<SpotsShell> {
   final search = TextEditingController();
   List<Spot> spots = [], mine = [], saved = [];
   Position? position;
-  int tab = 0, focused = -1, reelStart = 0, profileView = 0;
+  int tab = 0, focused = -1, reelStart = 0, profileView = 0, exploreMode = 0;
   String? expandedClusterSpotId;
-  List<Store> nearStores = [];
   String? category;
   bool loading = true, locating = false, locationDenied = false;
   bool farAway = false;
@@ -215,16 +213,6 @@ class _SpotsShellState extends State<SpotsShell> {
           transitionsBuilder: (_, a, _, child) =>
               FadeTransition(opacity: a, child: child),
         ),
-      );
-    } else if (game.streakGrewToday && game.streak >= 2 && mounted) {
-      await showCelebration(
-        context,
-        title: 'Streak ${game.streak} hari!',
-        subtitle: '${flameTierOf(game.streak).name} menyala. Pertahankan!',
-        color: const Color(0xFFFF8A3D),
-        badge: StreakFlame(streak: game.streak, size: 140),
-        actionLabel: 'Pamerin streak',
-        onAction: () => shareAchievement(context),
       );
     }
     await openIncoming();
@@ -350,12 +338,6 @@ class _SpotsShellState extends State<SpotsShell> {
           focused = -1;
           expandedClusterSpotId = null;
         });
-        if (tab == 0) {
-          try {
-            final shops = await repo.stores();
-            if (mounted) setState(() => nearStores = shops.take(8).toList());
-          } catch (_) {}
-        }
       }
     } catch (e) {
       if (ticket == request && mounted) {
@@ -372,18 +354,11 @@ class _SpotsShellState extends State<SpotsShell> {
     setState(() {
       tab = index;
       category = null;
+      exploreMode = 0;
       search.clear();
       if (index == 3) reelStart = 0;
     });
     refresh();
-  }
-
-  void openReels(int index) {
-    HapticFeedback.selectionClick();
-    setState(() {
-      reelStart = index;
-      tab = 3;
-    });
   }
 
   void chooseCategory(String? value) {
@@ -538,51 +513,69 @@ class _SpotsShellState extends State<SpotsShell> {
                     else ...[
                       _topBar(wide),
                       _greeting(),
-                      _stories(),
                     ],
-                    const SizedBox(height: 18),
-                    CategoryRow(selected: category, onSelected: chooseCategory),
-                    if (!explore && !loading) ..._homeExtras(),
-                    SectionTitle(
-                      explore
-                          ? (search.text.isEmpty ? 'Lagi rame' : 'Hasil cari')
-                          : farAway
-                          ? 'Lagi rame di kota lain'
-                          : position != null
-                          ? 'Dekat kamu'
-                          : 'Buat kamu',
-                      trailing: explore
-                          ? null
-                          : _LocationChip(
-                              active: position != null,
-                              busy: locating,
-                              onTap: locate,
+                    if (!explore || exploreMode == 0) ...[
+                      const SizedBox(height: 12),
+                      CategoryRow(
+                        selected: category,
+                        onSelected: chooseCategory,
+                      ),
+                      SectionTitle(
+                        explore
+                            ? (search.text.isEmpty ? 'Lagi rame' : 'Hasil cari')
+                            : farAway
+                            ? 'Lagi rame di kota lain'
+                            : position != null
+                            ? 'Dekat kamu'
+                            : 'Buat kamu',
+                        trailing: explore
+                            ? null
+                            : _LocationChip(
+                                active: position != null,
+                                busy: locating,
+                                onTap: locate,
+                              ),
+                      ),
+                    ] else
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 640),
+                            child: PeopleSearchList(
+                              repo: repo,
+                              controller: search,
+                              shrinkWrap: true,
                             ),
-                    ),
-                    if (error != null) Notice(error!, onRetry: refresh),
+                          ),
+                        ),
+                      ),
+                    if (error != null && (!explore || exploreMode == 0))
+                      Notice(error!, onRetry: refresh),
                   ],
                 ),
               ),
             ),
           ),
-          if (loading)
-            SliverToBoxAdapter(child: _skeleton(wide))
-          else if (error == null && spots.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                title: explore
-                    ? 'Belum ketemu.\nCoba kata lain?'
-                    : 'Sekitar sini\nmasih sepi.',
-                action: explore ? null : 'Jadi yang pertama',
-                onAction: create,
-                mood: explore ? PikoMood.wow : PikoMood.sleepy,
-                kind: explore ? MascotKind.gugu : MascotKind.pino,
-                color: coral,
-              ),
-            )
-          else
-            _cards(spots, wide),
+          if (!explore || exploreMode == 0)
+            if (loading)
+              SliverToBoxAdapter(child: _skeleton(wide))
+            else if (error == null && spots.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  title: explore
+                      ? 'Belum ketemu.\nCoba kata lain?'
+                      : 'Sekitar sini\nmasih sepi.',
+                  action: explore ? null : 'Jadi yang pertama',
+                  onAction: create,
+                  mood: explore ? PikoMood.wow : PikoMood.sleepy,
+                  kind: explore ? MascotKind.gugu : MascotKind.pino,
+                  color: coral,
+                ),
+              )
+            else
+              _cards(spots, wide),
           const SliverToBoxAdapter(child: SizedBox(height: 130)),
         ],
       ),
@@ -641,84 +634,90 @@ class _SpotsShellState extends State<SpotsShell> {
       constraints: const BoxConstraints(maxWidth: 560),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 8, bottom: 22),
-              child: SpotsLogoLoader(compact: true),
-            ),
-            Shimmer(
-              child: Column(
-                children: List.generate(
-                  2,
-                  (_) => Container(
-                    margin: const EdgeInsets.only(bottom: 20),
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: glassStrong,
-                      borderRadius: BorderRadius.circular(32),
-                      border: Border.all(color: glassBorder),
-                    ),
-                    child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Bone(height: 300, radius: 25),
-                        SizedBox(height: 14),
-                        Bone(width: 220, height: 20),
-                        SizedBox(height: 10),
-                        Bone(width: 140, height: 14),
-                        SizedBox(height: 16),
-                      ],
-                    ),
-                  ),
+        child: Shimmer(
+          child: Column(
+            children: List.generate(
+              2,
+              (_) => Container(
+                margin: const EdgeInsets.only(bottom: 20),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: glassStrong,
+                  borderRadius: BorderRadius.circular(32),
+                  border: Border.all(color: glassBorder),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Bone(height: 300, radius: 25),
+                    SizedBox(height: 14),
+                    Bone(width: 220, height: 20),
+                    SizedBox(height: 10),
+                    Bone(width: 140, height: 14),
+                    SizedBox(height: 16),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     ),
   );
 
   Widget _topBar(bool wide) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 4, 14, 6),
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
     child: Row(
       children: [
-        if (!wide) ...[
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: SvgPicture.asset('assets/logo.svg', height: 30),
+        Expanded(
+          child: Tooltip(
+            message: 'Jelajah',
+            child: Semantics(
+              button: true,
+              label: 'Jelajah',
+              child: Bouncy(
+                scale: .98,
+                onTap: () => chooseTab(1),
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: line),
+                  ),
+                  child: const Row(
+                    children: [
+                      SpotIcon(Glyph.search, size: 19, color: muted, accent: yellow),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Cari tempat atau teman…',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: muted,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          StreakChip(onTap: () => openQuests(context)),
-          const SizedBox(width: 8),
-        ] else
-          const Spacer(),
-        _RoundButton(
-          glyph: Glyph.search,
-          label: 'Jelajah',
-          accent: yellow,
-          onTap: () => chooseTab(1),
         ),
-        const SizedBox(width: 8),
-        _RoundButton(
-          glyph: Glyph.map,
-          label: 'Peta',
-          accent: mint,
-          onTap: () => chooseTab(2),
-        ),
-        const SizedBox(width: 8),
-        _RoundButton(
-          glyph: Glyph.people,
-          label: 'Cari teman',
-          accent: grape,
-          onTap: () => openPeople(context, repo),
-        ),
+        if (!wide) ...[
+          const SizedBox(width: 10),
+          _RoundButton(
+            glyph: Glyph.map,
+            label: 'Peta',
+            accent: mint,
+            onTap: () => chooseTab(2),
+          ),
+        ],
       ],
     ),
   );
@@ -734,185 +733,19 @@ class _SpotsShellState extends State<SpotsShell> {
         : 'Malam';
     final name = repo.userId == null ? 'kamu' : repo.displayName;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 16, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('$hello, $name!', style: small.copyWith(fontSize: 14)),
-                const SizedBox(height: 2),
-                Text(
-                  'Mau ke mana\nhari ini?',
-                  style: display(34, height: 1.08),
-                ),
-                const SizedBox(height: 12),
-                Bouncy(
-                  onTap: () => chooseTab(2),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SpotIcon(Glyph.pin, size: 18, color: blue, tint: false),
-                        SizedBox(width: 6),
-                        Text(
-                          'Buka peta sekitar',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            color: blue,
-                          ),
-                        ),
-                        SizedBox(width: 6),
-                        SpotIcon(
-                          Glyph.route,
-                          size: 16,
-                          color: blue,
-                          tint: false,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          Text('$hello, $name!', style: small.copyWith(fontSize: 13.5)),
+          const SizedBox(height: 2),
+          Text(
+            'Mau ke mana hari ini?',
+            style: display(26, height: 1.1),
           ),
-          const Piko(size: 78, wave: true),
         ],
       ),
     );
-  }
-
-  Widget _stories() {
-    final items = spots.take(10).toList();
-    return SizedBox(
-      height: 104,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        children: [
-          _StoryBubble(
-            label: 'Bagikan',
-            onTap: create,
-            child: const ColoredBox(
-              color: Colors.white,
-              child: Center(
-                child: SpotIcon(
-                  Glyph.plus,
-                  size: 26,
-                  color: piko,
-                  tint: false,
-                ),
-              ),
-            ),
-          ),
-          if (loading && items.isEmpty)
-            for (var i = 0; i < 5; i++)
-              const Padding(
-                padding: EdgeInsets.only(left: 14),
-                child: Shimmer(
-                  child: Column(
-                    children: [
-                      Bone(width: 66, height: 66, radius: 33),
-                      SizedBox(height: 6),
-                      Bone(width: 50, height: 10),
-                    ],
-                  ),
-                ),
-              ),
-          for (final (i, spot) in items.indexed)
-            Rise(
-              index: i,
-              from: 16,
-              child: _StoryBubble(
-                label: spot.title,
-                ring: true,
-                onTap: () => openReels(i),
-                child: _Cover(spot: spot, repo: repo),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _homeExtras() {
-    final viral = [...spots]
-      ..sort((a, b) => b.viralScore().compareTo(a.viralScore()));
-    return [
-      if (spots.length >= 3) ...[
-        SectionTitle(
-          'Lagi viral',
-          trailing: const SpotIcon(
-            Glyph.fire,
-            size: 28,
-            color: Color(0xFFD9541E),
-            accent: Color(0xFFFFB648),
-          ),
-        ),
-        SizedBox(
-          height: 262,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: math.min(6, viral.length),
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) => Rise(
-              index: i,
-              child: _ViralCard(
-                spot: viral[i],
-                rank: i + 1,
-                repo: repo,
-                onTap: () => openReels(spots.indexOf(viral[i])),
-              ),
-            ),
-          ),
-        ),
-      ],
-      if (nearStores.isNotEmpty) ...[
-        SectionTitle(
-          'Bisa dipesan',
-          trailing: Bouncy(
-            onTap: () => chooseTab(4),
-            child: const Pill(
-              color: Color(0xFFFFF4D6),
-              child: Text('Market', style: TextStyle(color: Color(0xFF8A5B06))),
-            ),
-          ),
-        ),
-        SizedBox(
-          height: 128 * MediaQuery.textScalerOf(context).scale(1),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: nearStores.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) => Rise(
-              index: i,
-              child: StoreCard(
-                store: nearStores[i],
-                compactWidth: 300,
-                onTap: () => openStore(
-                  context,
-                  repo,
-                  nearStores[i].id,
-                  initial: nearStores[i],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
-        child: QuestCard(onTap: () => openQuests(context)),
-      ),
-    ];
   }
 
   Widget _exploreHeader(bool wide) => Padding(
@@ -931,55 +764,96 @@ class _SpotsShellState extends State<SpotsShell> {
               const SizedBox(width: 12),
             ],
             Expanded(
-              child: Rise(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('Jelajah', style: display(40)),
-                  ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Jelajah', style: display(34)),
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        Rise(
-          index: 1,
-          child: TextField(
-            controller: search,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => refresh(),
-            onChanged: (_) {
-              debounce?.cancel();
-              debounce = Timer(const Duration(milliseconds: 450), refresh);
-            },
-            style: const TextStyle(fontWeight: FontWeight.w800),
-            decoration: InputDecoration(
-              hintText: 'Cari tempat atau kota',
-              fillColor: Colors.white,
-              prefixIcon: const Padding(
-                padding: EdgeInsets.all(13),
-                child: SpotIcon(Glyph.search, size: 22, accent: yellow),
-              ),
-              suffixIcon: ListenableBuilder(
-                listenable: search,
-                builder: (context, _) => search.text.isEmpty
-                    ? const SizedBox.shrink()
-                    : IconButton(
-                        tooltip: 'Hapus',
-                        onPressed: () {
-                          search.clear();
-                          refresh();
-                        },
-                        icon: const SpotIcon(
-                          Glyph.close,
-                          size: 18,
-                          tint: false,
+        const SizedBox(height: 12),
+        TextField(
+          controller: search,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) {
+            if (exploreMode == 0) refresh();
+          },
+          onChanged: (_) {
+            if (exploreMode != 0) return;
+            debounce?.cancel();
+            debounce = Timer(const Duration(milliseconds: 450), refresh);
+          },
+          style: const TextStyle(fontWeight: FontWeight.w800),
+          decoration: InputDecoration(
+            hintText: exploreMode == 1
+                ? 'Cari nama atau @username'
+                : 'Cari tempat atau kota',
+            fillColor: Colors.white,
+            prefixIcon: const Padding(
+              padding: EdgeInsets.all(13),
+              child: SpotIcon(Glyph.search, size: 22, accent: yellow),
+            ),
+            suffixIcon: ListenableBuilder(
+              listenable: search,
+              builder: (context, _) => search.text.isEmpty
+                  ? const SizedBox.shrink()
+                  : IconButton(
+                      tooltip: 'Hapus',
+                      onPressed: () {
+                        search.clear();
+                        if (exploreMode == 0) refresh();
+                      },
+                      icon: const SpotIcon(
+                        Glyph.close,
+                        size: 18,
+                        tint: false,
+                      ),
+                    ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        FrostedSurface(
+          radius: 18,
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            children: [
+              for (final (i, label) in [(0, 'Tempat'), (1, 'Teman')])
+                Expanded(
+                  child: Semantics(
+                    selected: exploreMode == i,
+                    button: true,
+                    child: Bouncy(
+                      scale: .98,
+                      onTap: () {
+                        if (exploreMode == i) return;
+                        setState(() => exploreMode = i);
+                        if (i == 0) refresh();
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: exploreMode == i ? ink : Colors.transparent,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13.5,
+                            color: exploreMode == i ? Colors.white : muted,
+                          ),
                         ),
                       ),
-              ),
-            ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ],
@@ -1678,20 +1552,12 @@ class _SideRail extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(left: 4, bottom: 18),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: SvgPicture.asset('assets/logo.svg', height: 34),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    StreakChip(onTap: () => openQuests(context)),
-                  ],
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SvgPicture.asset('assets/logo.svg', height: 34),
+                  ),
                 ),
               ),
               for (final item in _tabs)
@@ -1823,213 +1689,6 @@ class _RoundButton extends StatelessWidget {
               child: SpotIcon(glyph, size: 20, color: ink, accent: piko),
             ),
           ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Sampul kecil dari media pertama sebuah spot.
-class _Cover extends StatelessWidget {
-  const _Cover({required this.spot, required this.repo});
-  final Spot spot;
-  final SpotsRepository repo;
-
-  @override
-  Widget build(BuildContext context) {
-    final media = spot.media.isEmpty ? null : spot.media.first;
-    if (media == null ||
-        media.path.startsWith('demo:') ||
-        media.type == 'video') {
-      return DemoCover(seed: media?.path ?? 'demo:${spot.category}:${spot.id}');
-    }
-    return SpotImage(
-      url: repo.publicMediaUrl(media.path),
-      fallback: DemoCover(seed: 'demo:${spot.category}:${spot.id}'),
-    );
-  }
-}
-
-class _StoryBubble extends StatelessWidget {
-  const _StoryBubble({
-    required this.label,
-    required this.child,
-    required this.onTap,
-    this.ring = false,
-  });
-  final String label;
-  final Widget child;
-  final VoidCallback onTap;
-  final bool ring;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 14),
-    child: Semantics(
-      button: true,
-      label: label,
-      child: Bouncy(
-        onTap: onTap,
-        child: SizedBox(
-          width: 70,
-          child: Column(
-            children: [
-              Container(
-                width: 70,
-                height: 70,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: ring
-                      ? const SweepGradient(
-                          colors: [coral, yellow, mint, piko, grape, coral],
-                        )
-                      : null,
-                  border: ring
-                      ? null
-                      : Border.all(color: const Color(0xFFFFC2CC), width: 2.5),
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(2.5),
-                  decoration: const BoxDecoration(
-                    color: pale,
-                    shape: BoxShape.circle,
-                  ),
-                  child: ClipOval(child: child),
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 11.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _ViralCard extends StatelessWidget {
-  const _ViralCard({
-    required this.spot,
-    required this.rank,
-    required this.repo,
-    required this.onTap,
-  });
-  final Spot spot;
-  final int rank;
-  final SpotsRepository repo;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Bouncy(
-    onTap: onTap,
-    child: Container(
-      width: 172,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: surfaceShadow,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _Cover(spot: spot, repo: repo),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment(0, -.1),
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xDD141B3D)],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 12,
-              top: 12,
-              child: Pill(
-                color: ink.withValues(alpha: .65),
-                child: Text(
-                  '#$rank',
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 10,
-              top: 12,
-              child: Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .25),
-                  shape: BoxShape.circle,
-                ),
-                child: const SpotIcon(
-                  Glyph.play,
-                  size: 16,
-                  color: Colors.white,
-                  tint: false,
-                ),
-              ),
-            ),
-            Positioned(
-              left: 14,
-              right: 12,
-              bottom: 14,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    spot.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: title.copyWith(color: Colors.white, fontSize: 16),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const SpotIcon(
-                        Glyph.heart,
-                        size: 16,
-                        color: Colors.white,
-                        accent: coral,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        compact(spot.likes),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const Spacer(),
-                      Flexible(
-                        child: Text(
-                          spot.city,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     ),
@@ -2240,14 +1899,14 @@ class _MiniCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const SpotIcon(
-                        Glyph.star,
+                        Glyph.heart,
                         size: 16,
-                        color: Color(0xFFB77A0E),
-                        accent: yellow,
+                        color: Color(0xFFB8455A),
+                        accent: coral,
                       ),
-                      const SizedBox(width: 3),
+                      const SizedBox(width: 4),
                       Text(
-                        spot.rating?.toStringAsFixed(1) ?? 'Baru',
+                        compact(spot.likes),
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 13,
@@ -2255,14 +1914,14 @@ class _MiniCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       const SpotIcon(
-                        Glyph.heart,
+                        Glyph.chat,
                         size: 16,
-                        color: Color(0xFFB8455A),
-                        accent: coral,
+                        color: piko,
+                        accent: piko,
                       ),
-                      const SizedBox(width: 3),
+                      const SizedBox(width: 4),
                       Text(
-                        compact(spot.likes),
+                        compact(spot.comments),
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 13,

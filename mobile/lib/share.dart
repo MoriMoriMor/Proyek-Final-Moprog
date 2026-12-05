@@ -563,24 +563,6 @@ class SpotShareCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (spot.rating != null) ...[
-                  const SizedBox(width: 12),
-                  const SpotIcon(
-                    Glyph.star,
-                    size: 20,
-                    color: Colors.white,
-                    accent: yellow,
-                  ),
-                  const SizedBox(width: 3),
-                  Text(
-                    spot.rating!.toStringAsFixed(1),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 16,
-                    ),
-                  ),
-                ],
                 const SizedBox(width: 12),
                 const SpotIcon(
                   Glyph.heart,
