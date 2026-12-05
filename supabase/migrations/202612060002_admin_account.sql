@@ -71,8 +71,8 @@ begin
     on conflict do nothing;
   end if;
 
-  insert into public.profiles (id, display_name)
-  values (v_admin_id, 'Admin Spots')
+  insert into public.profiles (id, display_name, username)
+  values (v_admin_id, 'Admin Spots', 'adminspots')
   on conflict (id) do nothing;
 
   insert into public.app_admins (user_id)
