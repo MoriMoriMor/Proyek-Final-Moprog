@@ -132,7 +132,23 @@ enum Glyph {
   house(
     '<path d="M4.4 10.6 12 4.4l7.6 6.2V19a1.4 1.4 0 0 1-1.4 1.4H5.8A1.4 1.4 0 0 1 4.4 19z"/>',
     extra: '<path d="M9.4 20.4v-4.8a2.6 2.6 0 0 1 5.2 0v4.8"/>',
-  );
+  ),
+  flag(
+    '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>',
+    extra: '<line x1="4" y1="22" x2="4" y2="15"/>',
+  ),
+  settings(
+    '<circle cx="12" cy="12" r="3"/>',
+    fill: '',
+    extra:
+        '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  ),
+  reply(
+    '<path d="M15 10l5 5-5 5"/>',
+    fill: '',
+    extra: '<path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
+  ),
+  chevronDown('<path d="m6 9 6 6 6-6"/>', fill: '');
 
   const Glyph(this.outline, {this.fill, this.extra = ''});
 
@@ -154,7 +170,7 @@ enum Glyph {
         ? '<g fill="${_hex(accent)}" fill-opacity="0.18" stroke="none">$shape</g>'
         : '';
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
-        '$duotone<g fill="none" stroke="$inkHex" stroke-width="1.9" '
+        '$duotone<g fill="none" stroke="$inkHex" stroke-width="1.85" '
         'stroke-linecap="round" stroke-linejoin="round">'
         '$outline${extra.replaceAll('INK', inkHex)}</g></svg>';
   }

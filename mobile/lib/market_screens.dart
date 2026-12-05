@@ -123,8 +123,9 @@ class CartButton extends StatelessWidget {
 // ---------- Tab Market ----------
 
 class MarketTab extends StatefulWidget {
-  const MarketTab({super.key, required this.repo});
+  const MarketTab({super.key, required this.repo, this.onOpenProfile});
   final SpotsRepository repo;
+  final VoidCallback? onOpenProfile;
   @override
   State<MarketTab> createState() => _MarketTabState();
 }
@@ -171,176 +172,248 @@ class _MarketTabState extends State<MarketTab> {
     }
   }
 
+  Widget _searchField() => TextField(
+    controller: search,
+    textInputAction: TextInputAction.search,
+    onSubmitted: (_) => load(),
+    style: const TextStyle(fontWeight: FontWeight.w800),
+    decoration: const InputDecoration(
+      hintText: 'Cari toko atau alamat',
+      fillColor: Colors.white,
+      prefixIcon: Padding(
+        padding: EdgeInsets.all(13),
+        child: SpotIcon(Glyph.search, size: 22, accent: yellow),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
+    final storeSkeleton = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Shimmer(
+        child: Column(
+          children: List.generate(
+            3,
+            (_) => const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Bone(height: 104, radius: 26),
+            ),
+          ),
+        ),
+      ),
+    );
     return SpotsBackdrop(
       market: true,
-      child: RefreshIndicator(
-        color: piko,
-        edgeOffset: top,
-        onRefresh: load,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(0, top + 10, 0, 140),
+      child: ScrollRevealShell(
+        maxWidth: 1000,
+        header: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1000),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 16, 0),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Rise(
-                              child: Text('Market', style: display(36)),
-                            ),
-                          ),
-                          CartButton(repo: widget.repo),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Rise(index: 1, child: _promo()),
-                    ),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: TextField(
-                        controller: search,
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: (_) => load(),
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                        decoration: const InputDecoration(
-                          hintText: 'Cari toko atau alamat',
-                          fillColor: Colors.white,
-                          prefixIcon: Padding(
-                            padding: EdgeInsets.all(13),
-                            child: SpotIcon(
-                              Glyph.search,
-                              size: 22,
-                              accent: yellow,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    CategoryRow(
-                      selected: category,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      onSelected: (value) {
-                        setState(() => category = value);
-                        load();
-                      },
-                    ),
-                    if (featured.isNotEmpty) ...[
-                      SectionTitle(
-                        'Lagi laris',
-                        trailing: const SpotIcon(
-                          Glyph.fire,
-                          size: 28,
-                          color: Color(0xFFD9541E),
-                          accent: Color(0xFFFFB648),
-                        ),
-                      ),
-                      SizedBox(
-                        height: 222,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          clipBehavior: Clip.none,
-                          itemCount: featured.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 12),
-                          itemBuilder: (context, i) => Rise(
-                            index: i,
-                            child: _FeaturedProduct(
-                              product: featured[i],
-                              repo: widget.repo,
-                              onTap: () => openStore(
-                                context,
-                                widget.repo,
-                                featured[i].storeId,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    SectionTitle(
-                      'Toko',
-                      trailing: loading
-                          ? null
-                          : Pill(
-                              color: const Color(0xFFEDF1FF),
-                              child: Text('${stores.length}'),
-                            ),
-                    ),
-                    if (error != null) Notice(error!, onRetry: load),
-                    if (loading)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Shimmer(
-                          child: Column(
-                            children: List.generate(
-                              3,
-                              (_) => const Padding(
-                                padding: EdgeInsets.only(bottom: 12),
-                                child: Bone(height: 104, radius: 26),
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                    else if (stores.isEmpty)
-                      const EmptyState(
-                        title: 'Belum ada toko\ndi sini.',
-                        mood: PikoMood.wow,
-                        kind: MascotKind.tote,
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final columns = constraints.maxWidth >= 760 ? 2 : 1;
-                            final cardWidth =
-                                (constraints.maxWidth - (columns - 1) * 12) /
-                                columns;
-                            return Wrap(
-                              spacing: 12,
-                              runSpacing: 12,
-                              children: [
-                                for (final (i, store) in stores.indexed)
-                                  SizedBox(
-                                    width: cardWidth,
-                                    child: Rise(
-                                      index: i,
-                                      child: StoreCard(
-                                        store: store,
-                                        onTap: () => openStore(
-                                          context,
-                                          widget.repo,
-                                          store.id,
-                                          initial: store,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+            Row(
+              children: [
+                Expanded(child: _searchField()),
+                const SizedBox(width: 8),
+                CartButton(repo: widget.repo),
+                if (widget.onOpenProfile != null) ...[
+                  const SizedBox(width: 8),
+                  GlassButton(
+                    glyph: Glyph.face,
+                    label: 'Profil',
+                    onTap: widget.onOpenProfile!,
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 6),
+            ExpandableCategoryBar(
+              selected: category,
+              padding: EdgeInsets.zero,
+              onSelected: (value) {
+                setState(() => category = value);
+                load();
+              },
             ),
           ],
+        ),
+        child: RefreshIndicator(
+          color: piko,
+          edgeOffset: top,
+          onRefresh: load,
+          child: CustomScrollView(
+            key: const PageStorageKey('market-feed'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1000),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: top + 10),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 16, 0),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Rise(
+                                  child: Text('Market', style: display(36)),
+                                ),
+                              ),
+                              CartButton(repo: widget.repo),
+                              if (widget.onOpenProfile != null) ...[
+                                const SizedBox(width: 8),
+                                GlassButton(
+                                  glyph: Glyph.face,
+                                  label: 'Profil',
+                                  onTap: widget.onOpenProfile!,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Rise(index: 1, child: _promo()),
+                        ),
+                        const SizedBox(height: 14),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: _searchField(),
+                        ),
+                        const SizedBox(height: 10),
+                        ExpandableCategoryBar(
+                          selected: category,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          onSelected: (value) {
+                            setState(() => category = value);
+                            load();
+                          },
+                        ),
+                        if (featured.isNotEmpty) ...[
+                          SectionTitle(
+                            'Lagi laris',
+                            trailing: const SpotIcon(
+                              Glyph.fire,
+                              size: 28,
+                              color: Color(0xFFD9541E),
+                              accent: Color(0xFFFFB648),
+                            ),
+                          ),
+                          SizedBox(
+                            height: 222,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              clipBehavior: Clip.none,
+                              itemCount: featured.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(width: 12),
+                              itemBuilder: (context, i) => Rise(
+                                index: i,
+                                child: _FeaturedProduct(
+                                  product: featured[i],
+                                  repo: widget.repo,
+                                  onTap: () => openStore(
+                                    context,
+                                    widget.repo,
+                                    featured[i].storeId,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        SectionTitle(
+                          'Toko',
+                          trailing: loading
+                              ? null
+                              : Pill(
+                                  color: const Color(0xFFEDF1FF),
+                                  child: Text('${stores.length}'),
+                                ),
+                        ),
+                        if (error != null) Notice(error!, onRetry: load),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (loading)
+                SliverToBoxAdapter(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1000),
+                      child: SpotsAdaptiveLoader(
+                        loading: true,
+                        skeleton: storeSkeleton,
+                        child: const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                )
+              else if (stores.isEmpty)
+                const SliverToBoxAdapter(
+                  child: EmptyState(
+                    title: 'Belum ada toko\ndi sini.',
+                    mood: PikoMood.wow,
+                    kind: MascotKind.tote,
+                  ),
+                )
+              else
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.crossAxisExtent >= 760 ? 2 : 1;
+                    final contentWidth = constraints.crossAxisExtent > 1000
+                        ? 1000.0
+                        : constraints.crossAxisExtent;
+                    final inset =
+                        (constraints.crossAxisExtent - contentWidth) / 2 + 16;
+                    final rows = (stores.length / columns).ceil();
+                    return SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: inset),
+                      sliver: SliverList.builder(
+                        itemCount: rows,
+                        itemBuilder: (context, row) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var col = 0; col < columns; col++) ...[
+                                if (col > 0) const SizedBox(width: 12),
+                                Expanded(
+                                  child: row * columns + col >= stores.length
+                                      ? const SizedBox()
+                                      : Rise(
+                                          index: row,
+                                          child: StoreCard(
+                                            store: stores[row * columns + col],
+                                            onTap: () => openStore(
+                                              context,
+                                              widget.repo,
+                                              stores[row * columns + col].id,
+                                              initial:
+                                                  stores[row * columns + col],
+                                            ),
+                                          ),
+                                        ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              const SliverToBoxAdapter(child: SizedBox(height: 140)),
+            ],
+          ),
         ),
       ),
     );
@@ -719,10 +792,32 @@ class _StorePageState extends State<StorePage> {
                       onAction: () => Navigator.pop(context),
                     ),
             )
-          : RefreshIndicator(
-              onRefresh: load,
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 140),
+          : ScrollRevealShell(
+              maxWidth: 900,
+              header: Row(
+                children: [
+                  GlassButton(
+                    glyph: Glyph.back,
+                    label: 'Kembali',
+                    onTap: () => Navigator.maybePop(context),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      shop.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: title.copyWith(fontSize: 16),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  CartButton(repo: widget.repo),
+                ],
+              ),
+              child: RefreshIndicator(
+                onRefresh: load,
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 140),
                 children: [
                   _header(shop, top),
                   Center(
@@ -813,6 +908,7 @@ class _StorePageState extends State<StorePage> {
                 ],
               ),
             ),
+          ),
       bottomNavigationBar: _CartBar(repo: widget.repo, storeId: widget.storeId),
     );
   }

@@ -1340,64 +1340,81 @@ class _AdminReviewPageState extends State<AdminReviewPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: pale,
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+  Widget build(BuildContext context) {
+    final header = Row(
+      children: [
+        GlassButton(
+          glyph: Glyph.back,
+          label: 'Kembali',
+          onTap: () => Navigator.maybePop(context),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text('ACC Toko', style: display(22))),
+      ],
+    );
+    return Scaffold(
+      backgroundColor: pale,
+      body: ScrollRevealShell(
+        maxWidth: 680,
+        header: header,
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      GlassButton(
-                        glyph: Glyph.back,
-                        label: 'Kembali',
-                        onTap: () => Navigator.maybePop(context),
+                      Row(
+                        children: [
+                          GlassButton(
+                            glyph: Glyph.back,
+                            label: 'Kembali',
+                            onTap: () => Navigator.maybePop(context),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text('Review toko', style: display(34)),
+                      const SizedBox(height: 14),
+                      FutureBuilder<List<StoreApplication>>(
+                        future: items,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return Notice(friendlyError(snapshot.error!));
+                          }
+                          if (!snapshot.hasData) {
+                            return const Shimmer(
+                              child: Bone(height: 200, radius: 26),
+                            );
+                          }
+                          if (snapshot.data!.isEmpty) {
+                            return const EmptyState(
+                              title: 'Semua pengajuan\nsudah dicek.',
+                              mood: PikoMood.cool,
+                              kind: MascotKind.cici,
+                            );
+                          }
+                          return Column(
+                            children: [
+                              for (final (i, app) in snapshot.data!.indexed)
+                                Rise(index: i, child: _application(app)),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text('Review toko', style: display(34)),
-                  const SizedBox(height: 14),
-                  FutureBuilder<List<StoreApplication>>(
-                    future: items,
-                    builder: (context, snapshot) {
-                      if (snapshot.hasError) {
-                        return Notice(friendlyError(snapshot.error!));
-                      }
-                      if (!snapshot.hasData) {
-                        return const Shimmer(
-                          child: Bone(height: 200, radius: 26),
-                        );
-                      }
-                      if (snapshot.data!.isEmpty) {
-                        return const EmptyState(
-                          title: 'Semua pengajuan\nsudah dicek.',
-                          mood: PikoMood.cool,
-                          kind: MascotKind.cici,
-                        );
-                      }
-                      return Column(
-                        children: [
-                          for (final (i, app) in snapshot.data!.indexed)
-                            Rise(index: i, child: _application(app)),
-                        ],
-                      );
-                    },
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _application(StoreApplication app) => Container(
     margin: const EdgeInsets.only(bottom: 12),

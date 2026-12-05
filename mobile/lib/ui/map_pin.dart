@@ -5,9 +5,11 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 
 import '../spot.dart';
+import '../spots_repository.dart';
 import 'motion.dart';
 import 'spot_icons.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// Warna latar kanvas peta sebelum ubin selesai dimuat agar menyatu dengan
 /// palet langit pastel Spots.
@@ -1486,6 +1488,7 @@ class SpotsClusterPinsLayer extends StatelessWidget {
     required this.mapController,
     required this.onSelectGroup,
     required this.singleBuilder,
+    this.repo,
     this.pinSize = 44.0,
     this.focusedIndex = -1,
     this.expandedSpotId,
@@ -1497,6 +1500,7 @@ class SpotsClusterPinsLayer extends StatelessWidget {
 
   final List<Spot> spots;
   final MapController mapController;
+  final SpotsRepository? repo;
   final void Function(MapPlaceGroup group, Spot spot) onSelectGroup;
   final Widget Function(
     BuildContext context,
@@ -1576,6 +1580,11 @@ class SpotsClusterPinsLayer extends StatelessWidget {
                     areaLabel: bundleAreaLabel([
                       for (final g in item.groups) spots[g.indices.first],
                     ]),
+                    previewSpots: [
+                      for (final g in item.groups.take(5))
+                        spots[g.indices.first],
+                    ],
+                    repo: repo,
                     onTap: () => _onBundleTap(camera, item),
                   ),
                 )
@@ -1760,14 +1769,16 @@ class _CountedLocationPin extends StatelessWidget {
   }
 }
 
-/// Penanda bundle kecamatan/distrik dengan animasi berdenyut & tumpukan kartu
-/// bergerak sebagai petunjuk visual bahwa terdapat lebih dari 1 tempat.
+/// Penanda bundle kecamatan/distrik dengan cincin pelangi bergerak dan cuplikan
+/// gambar bergantian dari tempat di dalamnya sebagai petunjuk visual (> 1 tempat).
 class _AnimatedDistrictBundle extends StatefulWidget {
   const _AnimatedDistrictBundle({
     required this.count,
     required this.diameter,
     required this.active,
     required this.areaLabel,
+    this.previewSpots = const [],
+    this.repo,
     required this.onTap,
   });
 
@@ -1775,6 +1786,8 @@ class _AnimatedDistrictBundle extends StatefulWidget {
   final double diameter;
   final bool active;
   final String areaLabel;
+  final List<Spot> previewSpots;
+  final SpotsRepository? repo;
   final VoidCallback onTap;
 
   @override
@@ -1786,8 +1799,44 @@ class _AnimatedDistrictBundleState extends State<_AnimatedDistrictBundle>
     with SingleTickerProviderStateMixin {
   late final controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2200),
+    duration: const Duration(milliseconds: 5200),
   );
+
+  static String _assetFor(Spot spot) {
+    final seed = spot.media.isNotEmpty
+        ? spot.media.first.path
+        : 'demo:${spot.category}:${spot.id}';
+    final hash = seed.hashCode.abs();
+    return switch (spot.category) {
+      'kuliner' => hash.isEven
+          ? 'assets/photos/kuliner.jpg'
+          : 'assets/photos/sate.jpg',
+      'kafe' => hash.isEven
+          ? 'assets/photos/hangout.jpg'
+          : 'assets/photos/nongkrong.jpg',
+      'belanja' => hash.isEven
+          ? 'assets/photos/nongkrong.jpg'
+          : 'assets/photos/sate.jpg',
+      _ => hash.isEven
+          ? 'assets/photos/taman.jpg'
+          : 'assets/photos/hangout.jpg',
+    };
+  }
+
+  Widget _previewThumb(Spot spot) {
+    final media = spot.media.isEmpty ? null : spot.media.first;
+    final repo = widget.repo;
+    if (media != null &&
+        !media.path.startsWith('demo:') &&
+        media.type != 'video' &&
+        repo != null) {
+      return SpotImage(
+        url: repo.publicMediaUrl(media.path),
+        fallback: Image.asset(_assetFor(spot), fit: BoxFit.cover),
+      );
+    }
+    return Image.asset(_assetFor(spot), fit: BoxFit.cover);
+  }
 
   @override
   void didChangeDependencies() {
@@ -1805,15 +1854,26 @@ class _AnimatedDistrictBundleState extends State<_AnimatedDistrictBundle>
     super.dispose();
   }
 
+  static const _rainbow = [
+    coral,
+    yellow,
+    lime,
+    mint,
+    sky,
+    piko,
+    grape,
+    coral,
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final bg = widget.active ? blue : piko;
     final label = widget.count > 99 ? '99+' : '${widget.count}';
     final d = widget.diameter;
     final outer = d + 28.0;
     final semLabel = widget.areaLabel.isEmpty
         ? 'Bundle ${widget.count} tempat'
         : 'Bundle ${widget.areaLabel}, ${widget.count} tempat';
+    final previews = widget.previewSpots;
 
     return Semantics(
       button: true,
@@ -1826,99 +1886,153 @@ class _AnimatedDistrictBundleState extends State<_AnimatedDistrictBundle>
           height: outer,
           child: AnimatedBuilder(
             animation: controller,
-            builder: (context, core) {
+            builder: (context, _) {
               final t = controller.value;
-              final wave1 = t;
-              final wave2 = (t + 0.5) % 1.0;
-              final pulse = 1.0 + math.sin(t * 2 * math.pi) * 0.045;
-              final tilt = math.sin(t * 2 * math.pi) * 0.07;
+              final wave1 = (t * 2) % 1.0;
+              final wave2 = (t * 2 + 0.5) % 1.0;
+              final pulse = calm(context)
+                  ? 1.0
+                  : 1.0 + math.sin(t * 4 * math.pi) * 0.04;
+              final tilt = calm(context)
+                  ? 0.0
+                  : math.sin(t * 4 * math.pi) * 0.065;
+              final rainbowColor = _rainbow[(t * (_rainbow.length - 1)).floor() %
+                  (_rainbow.length - 1)];
+
+              Widget inside = const ColoredBox(color: piko);
+              if (previews.isNotEmpty) {
+                final idx = calm(context)
+                    ? 0
+                    : (t * previews.length).floor() % previews.length;
+                final slideFrac = calm(context)
+                    ? 0.0
+                    : ((t * previews.length) % 1.0) - 0.5;
+                inside = AnimatedSwitcher(
+                  duration: motionTime(context, const Duration(milliseconds: 420)),
+                  child: KeyedSubtree(
+                    key: ValueKey('${previews[idx].id}-$idx'),
+                    child: Transform.translate(
+                      offset: Offset(slideFrac * -6, 0),
+                      child: Transform.scale(
+                        scale: 1.14,
+                        child: _previewThumb(previews[idx]),
+                      ),
+                    ),
+                  ),
+                );
+              }
 
               return Stack(
                 alignment: Alignment.center,
                 children: [
-                  _PulseRing(diameter: d, progress: wave1, color: bg),
-                  _PulseRing(diameter: d, progress: wave2, color: bg),
-                  // Tumpukan lapisan miring di belakang sebagai tanda >1 tempat
+                  _PulseRing(diameter: d, progress: wave1, color: rainbowColor),
+                  _PulseRing(diameter: d, progress: wave2, color: rainbowColor),
+                  // Tumpukan kartu warna-warni bergerak di belakang sebagai tanda >1 tempat
                   Transform.rotate(
-                    angle: -0.14 + tilt,
+                    angle: -0.15 + tilt,
                     child: Container(
                       width: d * .88,
                       height: d * .88,
                       decoration: BoxDecoration(
-                        color: yellow.withValues(alpha: .92),
+                        gradient: const LinearGradient(
+                          colors: [yellow, tomato],
+                        ),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(color: Colors.white, width: 2),
                       ),
                     ),
                   ),
                   Transform.rotate(
-                    angle: 0.14 - tilt,
+                    angle: 0.15 - tilt,
                     child: Container(
                       width: d * .88,
                       height: d * .88,
                       decoration: BoxDecoration(
-                        color: coral.withValues(alpha: .92),
+                        gradient: const LinearGradient(
+                          colors: [mint, sky, grape],
+                        ),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(color: Colors.white, width: 2),
                       ),
                     ),
                   ),
-                  Transform.scale(scale: pulse, child: core),
+                  Transform.scale(
+                    scale: pulse,
+                    child: Container(
+                      width: d,
+                      height: d,
+                      padding: EdgeInsets.all(widget.active ? 3.5 : 3.0),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: SweepGradient(
+                          colors: _rainbow,
+                          transform: GradientRotation(
+                            calm(context) ? 0 : t * 2 * math.pi,
+                          ),
+                        ),
+                        boxShadow: surfaceShadow,
+                      ),
+                      child: ClipOval(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            inside,
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Color(0x660B1536),
+                              ),
+                            ),
+                            Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(5),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        label,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 16.5,
+                                          height: 1,
+                                          shadows: [
+                                            Shadow(
+                                              color: Color(0xAA0B1536),
+                                              blurRadius: 6,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Text(
+                                        'area',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 8.5,
+                                          height: 1.05,
+                                          shadows: [
+                                            Shadow(
+                                              color: Color(0xAA0B1536),
+                                              blurRadius: 6,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               );
             },
-            child: Container(
-              width: d,
-              height: d,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.lerp(bg, Colors.white, .24)!,
-                    bg,
-                    Color.lerp(bg, const Color(0xFF0E183B), .24)!,
-                  ],
-                ),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: widget.active ? yellow : Colors.white,
-                  width: 3,
-                ),
-                boxShadow: surfaceShadow,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: foregroundOn(bg),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 17,
-                          height: 1,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        'area',
-                        style: TextStyle(
-                          color: foregroundOn(bg).withValues(alpha: .88),
-                          fontWeight: FontWeight.w800,
-                          fontSize: 9,
-                          height: 1,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           ),
         ),
       ),

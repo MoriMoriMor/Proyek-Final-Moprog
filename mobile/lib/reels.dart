@@ -67,8 +67,14 @@ class _ReelsViewState extends State<ReelsView> {
   Widget build(BuildContext context) {
     if (widget.loading && widget.spots.isEmpty) {
       return const ColoredBox(
-        color: ink,
-        child: Center(child: CircularProgressIndicator(color: Colors.white)),
+        color: Color(0xFF070B19),
+        child: SpotsAdaptiveLoader(
+          loading: true,
+          skeleton: Center(
+            child: CircularProgressIndicator(color: Colors.white),
+          ),
+          child: SizedBox.shrink(),
+        ),
       );
     }
     if (widget.spots.isEmpty) {
@@ -102,8 +108,8 @@ class _ReelsViewState extends State<ReelsView> {
               ? math.min(460.0, box.maxHeight * .64).clamp(360.0, 480.0)
               : box.maxWidth;
           final headerTop = theater
-              ? 16.0
-              : MediaQuery.paddingOf(context).top + 10.0;
+              ? 14.0
+              : MediaQuery.paddingOf(context).top + 8.0;
           Widget stage = Stack(
             children: [
               PageView.builder(
@@ -126,26 +132,7 @@ class _ReelsViewState extends State<ReelsView> {
                   onChanged: widget.onChanged,
                   onOpenStore: widget.onOpenStore,
                   bottomInset: widget.bottomInset,
-                  topInset: headerTop + 48,
-                ),
-              ),
-              Positioned(
-                top: headerTop,
-                left: 18,
-                right: 18,
-                child: SizedBox(
-                  height: 36,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      IgnorePointer(
-                        child: Text(
-                          'Reels',
-                          style: display(26, color: Colors.white, height: 1),
-                        ),
-                      ),
-                    ],
-                  ),
+                  topInset: headerTop,
                 ),
               ),
               IgnorePointer(
@@ -454,23 +441,28 @@ class _ReelPageState extends State<ReelPage> with TickerProviderStateMixin {
             ),
           ),
           Positioned(
-            top: widget.topInset ?? (MediaQuery.paddingOf(context).top + 58),
-            left: 18,
-            right: 18,
+            left: 14,
+            right: 14,
+            bottom: widget.bottomInset + 4,
             child: Row(
               children: [
                 for (var i = 0; i < count; i++)
                   Expanded(
                     child: Container(
-                      height: 3.5,
+                      height: 2.5,
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .3),
+                        color: Colors.white.withValues(alpha: .28),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       alignment: Alignment.centerLeft,
                       child: i < index
-                          ? Container(color: Colors.white)
+                          ? Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            )
                           : i == index
                           ? AnimatedBuilder(
                               animation: progress,
@@ -540,25 +532,29 @@ class _ReelPageState extends State<ReelPage> with TickerProviderStateMixin {
               ),
             ),
           Positioned(
-            right: 10,
-            bottom: bottom + 6,
+            right: 8,
+            bottom: widget.bottomInset + 14,
             child: ListenableBuilder(
               listenable: reactions,
               builder: (context, _) => Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   _RailButton(
                     label: spot.author,
-                    child: GestureDetector(
-                      onTap: () =>
-                          openProfile(context, widget.repo, spot.ownerId),
-                      child: Avatar(
-                        spot.author,
-                        size: 46,
-                        url: widget.repo.avatarUrl(spot.authorAvatar),
+                    child: Tooltip(
+                      message: spot.author,
+                      child: GestureDetector(
+                        onTap: () =>
+                            openProfile(context, widget.repo, spot.ownerId),
+                        child: Avatar(
+                          spot.author,
+                          size: 36,
+                          url: widget.repo.avatarUrl(spot.authorAvatar),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 8),
                   _RailToggle(
                     glyph: Glyph.heart,
                     active: reactions.liked,
@@ -573,14 +569,21 @@ class _ReelPageState extends State<ReelPage> with TickerProviderStateMixin {
                     color: piko,
                     count: compact(spot.comments),
                     label: 'Komentar',
-                    onTap: () =>
-                        openSpot(context, spot, widget.repo, widget.onChanged),
+                    onTap: () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => _ReelCommentsSheet(
+                        spot: spot,
+                        repo: widget.repo,
+                        onChanged: widget.onChanged,
+                      ),
+                    ),
                   ),
                   _RailToggle(
                     glyph: Glyph.bookmark,
                     active: reactions.saved,
                     color: yellow,
-                    count: 'Simpan',
                     label: 'Simpan',
                     onTap: save,
                   ),
@@ -588,7 +591,6 @@ class _ReelPageState extends State<ReelPage> with TickerProviderStateMixin {
                     glyph: Glyph.share,
                     active: false,
                     color: mint,
-                    count: 'Bagikan',
                     label: 'Bagikan',
                     onTap: () => shareSpot(context, widget.repo, spot),
                   ),
@@ -596,7 +598,6 @@ class _ReelPageState extends State<ReelPage> with TickerProviderStateMixin {
                     glyph: Glyph.route,
                     active: false,
                     color: sky,
-                    count: 'Rute',
                     label: 'Buka rute',
                     onTap: () => openRoute(context, spot),
                   ),
@@ -606,7 +607,7 @@ class _ReelPageState extends State<ReelPage> with TickerProviderStateMixin {
           ),
           Positioned(
             left: 16,
-            right: 84,
+            right: 68,
             bottom: bottom,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -738,46 +739,221 @@ class _RailToggle extends StatelessWidget {
     required this.glyph,
     required this.active,
     required this.color,
-    required this.count,
+    this.count,
     required this.label,
     required this.onTap,
   });
   final Glyph glyph;
   final bool active;
   final Color color;
-  final String count, label;
+  final String? count;
+  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Column(
-      children: [
-        PopToggle(
-          active: active,
-          label: label,
-          size: 52,
-          colors: [color, yellow, Colors.white],
-          onTap: onTap,
-          builder: (on) => SpotIcon(
-            glyph,
-            size: 34,
-            color: Colors.white,
-            accent: on ? color : Colors.black.withValues(alpha: .35),
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Tooltip(
+      message: label,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PopToggle(
+            active: active,
+            label: label,
+            size: 36,
+            colors: [color, yellow, Colors.white],
+            onTap: onTap,
+            builder: (on) => SpotIcon(
+              glyph,
+              size: 22,
+              color: Colors.white,
+              accent: on ? color : Colors.black.withValues(alpha: .38),
+            ),
           ),
-        ),
-        Text(
-          count,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w900,
-            fontSize: 12,
-            shadows: [Shadow(color: Color(0x88000000), blurRadius: 6)],
-          ),
-        ),
-      ],
+          if (count != null)
+            Text(
+              count!,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 10.5,
+                height: 1.05,
+                shadows: [Shadow(color: Color(0x88000000), blurRadius: 5)],
+              ),
+            ),
+        ],
+      ),
     ),
   );
+}
+
+class _ReelCommentsSheet extends StatefulWidget {
+  const _ReelCommentsSheet({
+    required this.spot,
+    required this.repo,
+    required this.onChanged,
+  });
+  final Spot spot;
+  final SpotsRepository repo;
+  final VoidCallback onChanged;
+
+  @override
+  State<_ReelCommentsSheet> createState() => _ReelCommentsSheetState();
+}
+
+class _ReelCommentsSheetState extends State<_ReelCommentsSheet> {
+  final controller = TextEditingController();
+  final focusNode = FocusNode();
+  late Future<List<SpotComment>> comments = widget.repo.comments(widget.spot.id);
+  SpotComment? replyingTo;
+  bool sending = false;
+
+  @override
+  void dispose() {
+    controller.dispose();
+    focusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> send() async {
+    if (controller.text.trim().isEmpty) return;
+    if (widget.repo.userId == null) {
+      await openAuth(context, widget.repo);
+      return;
+    }
+    setState(() => sending = true);
+    final target = replyingTo;
+    try {
+      await widget.repo.addComment(
+        widget.spot.id,
+        controller.text,
+        parentId: target?.id,
+        replyToUsername: target == null
+            ? null
+            : (target.username.isNotEmpty ? target.username : target.author),
+      );
+      GameState.instance.track('comment');
+      controller.clear();
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() {
+        replyingTo = null;
+        comments = widget.repo.comments(widget.spot.id);
+      });
+      widget.onChanged();
+    } catch (e) {
+      if (mounted) message(context, friendlyError(e));
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Future<void> removeComment(SpotComment c) async {
+    try {
+      await widget.repo.deleteComment(c.id);
+      setState(() => comments = widget.repo.comments(widget.spot.id));
+      widget.onChanged();
+    } catch (e) {
+      if (mounted) message(context, friendlyError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: inset),
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .72,
+        ),
+        decoration: const BoxDecoration(
+          color: darkGlassFill,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border(top: BorderSide(color: darkGlassBorder, width: 1.2)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 14, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Komentar',
+                        style: display(22, color: Colors.white),
+                      ),
+                    ),
+                    Bouncy(
+                      onTap: () {
+                        Navigator.pop(context);
+                        openSpot(
+                          context,
+                          widget.spot,
+                          widget.repo,
+                          widget.onChanged,
+                        );
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          'Detail spot',
+                          style: TextStyle(
+                            color: sky,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, color: darkGlassBorder),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: CommentsThread(
+                    future: comments,
+                    repo: widget.repo,
+                    dark: true,
+                    onReply: (c) {
+                      setState(() => replyingTo = c);
+                      focusNode.requestFocus();
+                    },
+                    onDelete: removeComment,
+                  ),
+                ),
+              ),
+              CommentComposerBar(
+                controller: controller,
+                focusNode: focusNode,
+                sending: sending,
+                replyingTo: replyingTo,
+                dark: true,
+                onCancelReply: () => setState(() => replyingTo = null),
+                onSend: send,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Bingkai foto Reels tanpa zoom-in: foto utuh (contain) di atas latar buram gelap.

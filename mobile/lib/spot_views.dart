@@ -721,6 +721,7 @@ class SpotDetail extends StatefulWidget {
 
 class _SpotDetailState extends State<SpotDetail> {
   final comment = TextEditingController();
+  final commentFocus = FocusNode();
   late Future<List<SpotComment>> comments = widget.repo.comments(
     widget.spot.id,
   );
@@ -731,6 +732,7 @@ class _SpotDetailState extends State<SpotDetail> {
       : widget.repo.placeSpots(widget.spot.placeId!);
   int commentCount = 0;
   bool sending = false;
+  SpotComment? replyingTo;
 
   @override
   void initState() {
@@ -741,6 +743,7 @@ class _SpotDetailState extends State<SpotDetail> {
   @override
   void dispose() {
     comment.dispose();
+    commentFocus.dispose();
     super.dispose();
   }
 
@@ -751,12 +754,21 @@ class _SpotDetailState extends State<SpotDetail> {
       return;
     }
     setState(() => sending = true);
+    final target = replyingTo;
     try {
-      await widget.repo.addComment(widget.spot.id, comment.text);
+      await widget.repo.addComment(
+        widget.spot.id,
+        comment.text,
+        parentId: target?.id,
+        replyToUsername: target == null
+            ? null
+            : (target.username.isNotEmpty ? target.username : target.author),
+      );
       GameState.instance.track('comment');
       comment.clear();
       FocusManager.instance.primaryFocus?.unfocus();
       setState(() {
+        replyingTo = null;
         comments = widget.repo.comments(widget.spot.id);
         commentCount++;
       });
@@ -850,7 +862,7 @@ class _SpotDetailState extends State<SpotDetail> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ListTile(
-                leading: const SpotIcon(Glyph.shield, accent: yellow),
+                leading: const SpotIcon(Glyph.flag, accent: danger),
                 title: const Text(
                   'Laporkan spot',
                   style: TextStyle(fontWeight: FontWeight.w900),
@@ -1043,7 +1055,7 @@ class _SpotDetailState extends State<SpotDetail> {
                   right: 128,
                   top: MediaQuery.paddingOf(context).top + 10,
                   child: GlassButton(
-                    glyph: Glyph.shield,
+                    glyph: Glyph.flag,
                     label: 'Laporkan atau blokir',
                     onTap: guestMenu,
                   ),
@@ -1273,65 +1285,14 @@ class _SpotDetailState extends State<SpotDetail> {
                 ],
               ),
               const SizedBox(height: 12),
-              FutureBuilder<List<SpotComment>>(
+              CommentsThread(
                 future: comments,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return Text(
-                      friendlyError(snapshot.error!),
-                      style: const TextStyle(color: danger),
-                    );
-                  }
-                  if (!snapshot.hasData) {
-                    return const Shimmer(
-                      child: Column(
-                        children: [
-                          Bone(height: 56, radius: 20),
-                          SizedBox(height: 10),
-                          Bone(height: 56, radius: 20),
-                        ],
-                      ),
-                    );
-                  }
-                  if (snapshot.data!.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        'Masih sepi. Mulai obrolannya!',
-                        style: small,
-                      ),
-                    );
-                  }
-                  return Column(
-                    children: [
-                      for (final (i, c) in snapshot.data!.indexed)
-                        Rise(
-                          index: i,
-                          from: 14,
-                          child: _Bubble(
-                            c,
-                            widget.repo,
-                            onDelete:
-                                c.id.isNotEmpty &&
-                                    c.userId == widget.repo.userId
-                                ? () => removeComment(c)
-                                : null,
-                            onReport:
-                                c.id.isNotEmpty &&
-                                    c.userId != widget.repo.userId
-                                ? () => showReportSheet(
-                                    context,
-                                    widget.repo,
-                                    targetType: 'comment',
-                                    targetId: c.id,
-                                    title: 'Laporkan komentar',
-                                  )
-                                : null,
-                          ),
-                        ),
-                    ],
-                  );
+                repo: widget.repo,
+                onReply: (c) {
+                  setState(() => replyingTo = c);
+                  commentFocus.requestFocus();
                 },
+                onDelete: removeComment,
               ),
               const SizedBox(height: 120),
             ],
@@ -1341,10 +1302,37 @@ class _SpotDetailState extends State<SpotDetail> {
     );
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: body,
+      body: ScrollRevealShell(
+        maxWidth: 680,
+        header: Row(
+          children: [
+            GlassButton(
+              glyph: Glyph.back,
+              label: 'Kembali',
+              onTap: () => Navigator.maybePop(context),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                spot.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: title.copyWith(fontSize: 16),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GlassButton(
+              glyph: Glyph.share,
+              label: 'Bagikan',
+              onTap: () => shareSpot(context, widget.repo, spot),
+            ),
+          ],
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: body,
+          ),
         ),
       ),
       bottomNavigationBar: Padding(
@@ -1356,47 +1344,13 @@ class _SpotDetailState extends State<SpotDetail> {
             heightFactor: 1,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(top: BorderSide(color: line, width: 2)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: comment,
-                        maxLength: 500,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => send(),
-                        decoration: const InputDecoration(
-                          hintText: 'Tulis sesuatu…',
-                          counterText: '',
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 13,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Chunky(
-                      onTap: sending ? null : send,
-                      color: piko,
-                      radius: 18,
-                      depth: 4,
-                      label: 'Kirim komentar',
-                      padding: const EdgeInsets.all(12),
-                      child: const SpotIcon(
-                        Glyph.send,
-                        size: 22,
-                        color: Colors.white,
-                        accent: Color(0xFF2A4BC6),
-                      ),
-                    ),
-                  ],
-                ),
+              child: CommentComposerBar(
+                controller: comment,
+                focusNode: commentFocus,
+                sending: sending,
+                replyingTo: replyingTo,
+                onCancelReply: () => setState(() => replyingTo = null),
+                onSend: send,
               ),
             ),
           ),
@@ -1430,70 +1384,284 @@ class _StatTile extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: active ? color : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SpotIcon(
-              glyph,
-              size: 21,
-              color: active ? Colors.white : edgeOf(color),
-              accent: active ? Colors.white : color,
-              tint: false,
-            ),
-            const SizedBox(width: 7),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 16,
-                      height: 1.05,
-                      color: active ? Colors.white : ink,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 11.5,
-                      height: 1.1,
-                      color: active ? Colors.white : muted,
-                    ),
-                  ),
-                ],
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SpotIcon(
+                glyph,
+                size: 19,
+                color: active ? Colors.white : edgeOf(color),
+                accent: active ? Colors.white : color,
+                tint: false,
               ),
-            ),
-          ],
+              const SizedBox(width: 6),
+              Text(
+                '$value $label',
+                maxLines: 1,
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13.5,
+                  height: 1.1,
+                  color: active ? Colors.white : ink,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
   );
 }
 
+/// Daftar komentar bersarang (mendukung balas komentar) untuk Post, Destinasi, dan Reels.
+class CommentsThread extends StatelessWidget {
+  const CommentsThread({
+    super.key,
+    required this.future,
+    required this.repo,
+    required this.onReply,
+    this.onDelete,
+    this.dark = false,
+  });
+
+  final Future<List<SpotComment>> future;
+  final SpotsRepository repo;
+  final ValueChanged<SpotComment> onReply;
+  final ValueChanged<SpotComment>? onDelete;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<SpotComment>>(
+    future: future,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return Text(
+          friendlyError(snapshot.error!),
+          style: const TextStyle(color: danger),
+        );
+      }
+      if (!snapshot.hasData) {
+        return const Shimmer(
+          child: Column(
+            children: [
+              Bone(height: 54, radius: 20),
+              SizedBox(height: 10),
+              Bone(height: 54, radius: 20),
+            ],
+          ),
+        );
+      }
+      final all = snapshot.data!;
+      if (all.isEmpty) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            'Masih sepi. Mulai obrolannya!',
+            style: small.copyWith(color: dark ? Colors.white70 : muted),
+          ),
+        );
+      }
+      final byId = <String, SpotComment>{
+        for (final c in all)
+          if (c.id.isNotEmpty) c.id: c,
+      };
+      final children = <String, List<SpotComment>>{};
+      final roots = <SpotComment>[];
+      for (final c in all) {
+        final pid = c.parentId;
+        if (pid != null && pid.isNotEmpty && byId.containsKey(pid)) {
+          (children[pid] ??= []).add(c);
+        } else {
+          roots.add(c);
+        }
+      }
+      Widget bubbleFor(SpotComment c, {bool nested = false}) => _Bubble(
+        c,
+        repo,
+        nested: nested,
+        dark: dark,
+        onReply: () => onReply(c),
+        onDelete:
+            onDelete != null && c.id.isNotEmpty && c.userId == repo.userId
+            ? () => onDelete!(c)
+            : null,
+        onReport: c.id.isNotEmpty && c.userId != repo.userId
+            ? () => showReportSheet(
+                context,
+                repo,
+                targetType: 'comment',
+                targetId: c.id,
+                title: 'Laporkan komentar',
+              )
+            : null,
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, root) in roots.indexed) ...[
+            Rise(index: i, from: 14, child: bubbleFor(root)),
+            for (final reply in (children[root.id] ?? const <SpotComment>[]))
+              Padding(
+                padding: const EdgeInsets.only(left: 28),
+                child: bubbleFor(reply, nested: true),
+              ),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+/// Bilah input komentar + indikator balasan ("Membalas @username").
+class CommentComposerBar extends StatelessWidget {
+  const CommentComposerBar({
+    super.key,
+    required this.controller,
+    required this.sending,
+    required this.onSend,
+    this.focusNode,
+    this.replyingTo,
+    this.onCancelReply,
+    this.dark = false,
+  });
+
+  final TextEditingController controller;
+  final FocusNode? focusNode;
+  final bool sending, dark;
+  final SpotComment? replyingTo;
+  final VoidCallback onSend;
+  final VoidCallback? onCancelReply;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = replyingTo;
+    final replyLabel = target == null
+        ? ''
+        : (target.username.isNotEmpty ? '@${target.username}' : target.author);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 8, 12, 10),
+      decoration: BoxDecoration(
+        color: dark ? darkGlassFill : Colors.white,
+        border: Border(
+          top: BorderSide(color: dark ? darkGlassBorder : line, width: 1.5),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (target != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  const SpotIcon(Glyph.reply, size: 15, color: piko, tint: false),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Membalas $replyLabel',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                        color: dark ? Colors.white : piko,
+                      ),
+                    ),
+                  ),
+                  Bouncy(
+                    onTap: onCancelReply,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      child: SpotIcon(
+                        Glyph.close,
+                        size: 14,
+                        color: dark ? Colors.white70 : muted,
+                        tint: false,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  maxLength: 500,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => onSend(),
+                  style: TextStyle(
+                    color: dark ? Colors.white : ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: target == null
+                        ? 'Tulis sesuatu…'
+                        : 'Tulis balasan…',
+                    hintStyle: TextStyle(color: dark ? Colors.white54 : muted),
+                    fillColor: dark ? const Color(0xFF233054) : pale,
+                    counterText: '',
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Chunky(
+                onTap: sending ? null : onSend,
+                color: piko,
+                radius: 16,
+                depth: 3,
+                label: 'Kirim komentar',
+                padding: const EdgeInsets.all(11),
+                child: const SpotIcon(
+                  Glyph.send,
+                  size: 20,
+                  color: Colors.white,
+                  accent: Color(0xFF2A4BC6),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Bubble extends StatelessWidget {
-  const _Bubble(this.comment, this.repo, {this.onDelete, this.onReport});
+  const _Bubble(
+    this.comment,
+    this.repo, {
+    this.onDelete,
+    this.onReport,
+    this.onReply,
+    this.nested = false,
+    this.dark = false,
+  });
   final SpotComment comment;
   final SpotsRepository repo;
-  final VoidCallback? onDelete;
-  final VoidCallback? onReport;
+  final VoidCallback? onDelete, onReport, onReply;
+  final bool nested, dark;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.only(bottom: 8),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1501,46 +1669,132 @@ class _Bubble extends StatelessWidget {
           onTap: () => openProfile(context, repo, comment.userId),
           child: Avatar(
             comment.author,
-            size: 34,
+            size: nested ? 26 : 32,
             url: repo.avatarUrl(comment.avatar),
           ),
         ),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-            decoration: const BoxDecoration(
-              color: pale,
-              borderRadius: BorderRadius.only(
-                topRight: Radius.circular(20),
-                bottomLeft: Radius.circular(20),
-                bottomRight: Radius.circular(20),
-                topLeft: Radius.circular(6),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(13, 9, 13, 10),
+                decoration: BoxDecoration(
+                  color: dark
+                      ? const Color(0xFF222E50)
+                      : nested
+                      ? const Color(0xFFF6F8FE)
+                      : pale,
+                  border: nested
+                      ? Border.all(
+                          color: dark ? darkGlassBorder : line,
+                          width: 1,
+                        )
+                      : null,
+                  borderRadius: const BorderRadius.only(
+                    topRight: Radius.circular(18),
+                    bottomLeft: Radius.circular(18),
+                    bottomRight: Radius.circular(18),
+                    topLeft: Radius.circular(6),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            comment.username.isEmpty
+                                ? comment.author
+                                : '@${comment.username}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12.5,
+                              color: dark ? Colors.white : ink,
+                            ),
+                          ),
+                        ),
+                        if (comment.replyToUsername != null &&
+                            comment.replyToUsername!.isNotEmpty) ...[
+                          const SizedBox(width: 5),
+                          SpotIcon(
+                            Glyph.reply,
+                            size: 12,
+                            color: dark ? Colors.white54 : muted,
+                            tint: false,
+                          ),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              '@${comment.replyToUsername}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11.5,
+                                color: dark ? Colors.white60 : piko,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    MentionText(
+                      comment.body,
+                      repo: repo,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        height: 1.38,
+                        color: dark ? Colors.white : ink,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  comment.username.isEmpty
-                      ? comment.author
-                      : '@${comment.username}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 13,
+              if (onReply != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6, top: 3),
+                  child: Semantics(
+                    button: true,
+                    label: 'Balas komentar',
+                    child: Bouncy(
+                      onTap: onReply,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 2,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SpotIcon(
+                              Glyph.reply,
+                              size: 13,
+                              color: dark ? Colors.white60 : muted,
+                              tint: false,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Balas',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 11.5,
+                                color: dark ? Colors.white70 : muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                MentionText(
-                  comment.body,
-                  repo: repo,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
         ),
         if (onDelete != null)
@@ -1549,12 +1803,12 @@ class _Bubble extends StatelessWidget {
             label: 'Hapus komentar',
             child: Bouncy(
               onTap: onDelete,
-              child: const Padding(
-                padding: EdgeInsets.fromLTRB(6, 8, 0, 8),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 8, 0, 8),
                 child: SpotIcon(
                   Glyph.close,
-                  size: 18,
-                  color: muted,
+                  size: 17,
+                  color: dark ? Colors.white60 : muted,
                   tint: false,
                 ),
               ),
@@ -1566,12 +1820,12 @@ class _Bubble extends StatelessWidget {
             label: 'Laporkan komentar',
             child: Bouncy(
               onTap: onReport,
-              child: const Padding(
-                padding: EdgeInsets.fromLTRB(6, 8, 0, 8),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 8, 0, 8),
                 child: SpotIcon(
-                  Glyph.shield,
-                  size: 16,
-                  color: muted,
+                  Glyph.flag,
+                  size: 15,
+                  color: dark ? Colors.white60 : muted,
                   tint: false,
                 ),
               ),
@@ -1615,7 +1869,7 @@ Future<void> showReportSheet(
             for (final r in reasons)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const SpotIcon(Glyph.shield, size: 20, accent: yellow),
+                leading: const SpotIcon(Glyph.flag, size: 20, accent: danger),
                 title: Text(
                   r,
                   style: const TextStyle(fontWeight: FontWeight.w800),
@@ -2210,6 +2464,56 @@ class _AuthSheetState extends State<AuthSheet> {
                         ),
                       ),
                       const SizedBox(height: 12),
+                      if (widget.repo.isDemo && !register)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Bouncy(
+                            onTap: busy
+                                ? null
+                                : () {
+                                    email.text = 'admin@spots.id';
+                                    password.text = 'admin123';
+                                    submit();
+                                  },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF3EEFF),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: grape.withValues(alpha: .32),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SpotIcon(
+                                    Glyph.shield,
+                                    size: 16,
+                                    color: grape,
+                                    accent: grape,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      'Masuk Demo Admin ACC Toko',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: grape,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       // Pil putih bersih untuk Google (gaya tombol Surprise me di Recenter)
                       Bouncy(
                         onTap: busy ? null : googleSignIn,

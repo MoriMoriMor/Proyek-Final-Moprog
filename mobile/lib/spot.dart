@@ -171,9 +171,12 @@ class SpotComment {
     this.userId = '',
     this.username = '',
     this.avatar,
+    this.parentId,
+    this.replyToUsername,
+    this.replyToAuthor,
   });
   final String id, author, body, userId, username;
-  final String? avatar;
+  final String? avatar, parentId, replyToUsername, replyToAuthor;
 
   factory SpotComment.fromJson(Map<String, dynamic> json) {
     final profile = json['profiles'] as Map?;
@@ -184,6 +187,9 @@ class SpotComment {
       userId: json['user_id'] as String? ?? '',
       username: profile?['username'] as String? ?? '',
       avatar: profile?['avatar_path'] as String?,
+      parentId: json['parent_id'] as String?,
+      replyToUsername: json['reply_to_username'] as String?,
+      replyToAuthor: json['reply_to_author'] as String?,
     );
   }
 }

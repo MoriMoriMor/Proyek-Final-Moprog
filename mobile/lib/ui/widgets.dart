@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -674,3 +675,376 @@ void message(BuildContext context, String value) =>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(value)));
+
+/// Pemuat adaptif bertahap:
+/// - `< 1 dtk`: tampilkan skeleton/lazy placeholder saja (tanpa animasi SpotsLogoLoader)
+/// - `1-3 dtk`: tampilkan animasi `SpotsLogoLoader`
+/// - `>= 4 dtk`: tambahkan progress bar dan teks pengisi bergantian agar user merasa proses tetap berjalan
+class SpotsAdaptiveLoader extends StatefulWidget {
+  const SpotsAdaptiveLoader({
+    super.key,
+    required this.loading,
+    required this.skeleton,
+    required this.child,
+    this.compact = false,
+  });
+
+  final bool loading;
+  final Widget skeleton;
+  final Widget child;
+  final bool compact;
+
+  @override
+  State<SpotsAdaptiveLoader> createState() => _SpotsAdaptiveLoaderState();
+}
+
+class _SpotsAdaptiveLoaderState extends State<SpotsAdaptiveLoader> {
+  static const _messages = [
+    'Menyiapkan spot di sekitarmu…',
+    'Memuat foto dan rute terbaru…',
+    'Menyinkronkan rekomendasi tempat…',
+    'Hampir siap, merapikan tampilan…',
+  ];
+
+  Timer? _stage1;
+  Timer? _stage2;
+  Timer? _rotate;
+  int _phase = 0; // 0: <1s lazy skeleton, 1: 1-3s logo, 2: >=4s logo + filler text
+  int _msgIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimers();
+  }
+
+  @override
+  void didUpdateWidget(SpotsAdaptiveLoader old) {
+    super.didUpdateWidget(old);
+    if (old.loading != widget.loading) {
+      _syncTimers();
+    }
+  }
+
+  void _cancelTimers() {
+    _stage1?.cancel();
+    _stage2?.cancel();
+    _rotate?.cancel();
+    _stage1 = null;
+    _stage2 = null;
+    _rotate = null;
+  }
+
+  void _syncTimers() {
+    _cancelTimers();
+    if (!widget.loading) {
+      _phase = 0;
+      _msgIndex = 0;
+      return;
+    }
+    _phase = 0;
+    _msgIndex = 0;
+    _stage1 = Timer(const Duration(seconds: 1), () {
+      if (mounted && widget.loading) setState(() => _phase = 1);
+    });
+    _stage2 = Timer(const Duration(seconds: 4), () {
+      if (!mounted || !widget.loading) return;
+      setState(() => _phase = 2);
+      _rotate = Timer.periodic(const Duration(milliseconds: 2200), (_) {
+        if (mounted && widget.loading) {
+          setState(() => _msgIndex = (_msgIndex + 1) % _messages.length);
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _cancelTimers();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.loading) return widget.child;
+    if (_phase == 0) return widget.skeleton;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SpotsLogoLoader(compact: widget.compact),
+            if (_phase >= 2) ...[
+              const SizedBox(height: 16),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 220),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: const LinearProgressIndicator(
+                    minHeight: 4,
+                    backgroundColor: line,
+                    color: piko,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              AnimatedSwitcher(
+                duration: motionTime(context, motionQuick),
+                child: Text(
+                  _messages[_msgIndex],
+                  key: ValueKey(_msgIndex),
+                  textAlign: TextAlign.center,
+                  style: small.copyWith(fontSize: 12.5, color: muted),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Navigasi tipe spot Beranda:
+/// mulai dengan seluruh ikon terlihat sekaligus; jika satu ikon ditekan,
+/// hanya ikon itu yang melebar menampilkan teks deskripsi sementara yang lain mengecil.
+class ExpandableCategoryBar extends StatelessWidget {
+  const ExpandableCategoryBar({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16),
+  });
+
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [allCategory, ...spotCategories];
+    final hasFocus = selected != null;
+    return Padding(
+      padding: padding,
+      child: LayoutBuilder(
+        builder: (context, constraints) => FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final item in items) ...[
+                  _ExpandableTypeChip(
+                    item: item,
+                    expanded: hasFocus && selected == item.key,
+                    shrunk: hasFocus && selected != item.key,
+                    onTap: () {
+                      if (selected == item.key) {
+                        onSelected(null);
+                      } else {
+                        onSelected(item.key);
+                      }
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExpandableTypeChip extends StatelessWidget {
+  const _ExpandableTypeChip({
+    required this.item,
+    required this.expanded,
+    required this.shrunk,
+    required this.onTap,
+  });
+
+  final SpotCategory item;
+  final bool expanded, shrunk;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = expanded ? foregroundOn(item.color) : ink;
+    final size = shrunk ? 30.0 : 38.0;
+    final iconSize = shrunk ? 15.0 : 19.0;
+    return Semantics(
+      selected: expanded,
+      button: true,
+      label: item.label,
+      child: Tooltip(
+        message: item.label,
+        child: Bouncy(
+          onTap: onTap,
+          scale: .94,
+          child: AnimatedContainer(
+            duration: motionTime(context, motionPage),
+            curve: motionCurve,
+            height: shrunk ? 32 : 38,
+            margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+            padding: expanded
+                ? const EdgeInsets.symmetric(horizontal: 12)
+                : EdgeInsets.zero,
+            constraints: BoxConstraints(minWidth: size),
+            decoration: BoxDecoration(
+              color: expanded ? item.color : Colors.white,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(
+                color: expanded ? item.color : line,
+                width: expanded ? 1.5 : 1.2,
+              ),
+              boxShadow: expanded ? surfaceShadow : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SpotIcon(
+                  item.glyph,
+                  size: iconSize,
+                  color: fg,
+                  accent: expanded ? fg : item.color,
+                  tint: !expanded,
+                ),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: expanded ? 1.0 : 0.0),
+                  duration: motionTime(context, motionPage),
+                  curve: motionCurve,
+                  builder: (_, v, child) => v <= 0.01
+                      ? const SizedBox.shrink()
+                      : ClipRect(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: v.clamp(0.0, 1.0),
+                            child: child,
+                          ),
+                        ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        color: fg,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Membungkus layar scroll agar bar kontrol atas otomatis tersembunyi saat
+/// scroll ke bawah, dan langsung muncul kembali begitu user scroll sedikit ke atas.
+class ScrollRevealShell extends StatefulWidget {
+  const ScrollRevealShell({
+    super.key,
+    required this.header,
+    required this.child,
+    this.revealThreshold = 56,
+    this.maxWidth = 1100,
+  });
+
+  final Widget header;
+  final Widget child;
+  final double revealThreshold;
+  final double maxWidth;
+
+  @override
+  State<ScrollRevealShell> createState() => _ScrollRevealShellState();
+}
+
+class _ScrollRevealShellState extends State<ScrollRevealShell> {
+  double _lastPixels = 0;
+  bool _revealed = false;
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final pixels = notification.metrics.pixels;
+    final delta = pixels - _lastPixels;
+    _lastPixels = pixels;
+    if (pixels <= widget.revealThreshold) {
+      if (_revealed) setState(() => _revealed = false);
+      return false;
+    }
+    if (delta > 5 && _revealed) {
+      setState(() => _revealed = false);
+    } else if (delta < -5 && !_revealed) {
+      setState(() => _revealed = true);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return Stack(
+      children: [
+        NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: widget.child,
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Visibility(
+            visible: _revealed,
+            maintainState: false,
+            child: IgnorePointer(
+              ignoring: !_revealed,
+              child: ExcludeSemantics(
+                excluding: !_revealed,
+                child: ExcludeFocus(
+                  excluding: !_revealed,
+                  child: AnimatedSlide(
+                    duration: motionTime(context, motionQuick),
+                    curve: motionCurve,
+                    offset: _revealed ? Offset.zero : const Offset(0, -1.1),
+                    child: AnimatedOpacity(
+                      duration: motionTime(context, motionQuick),
+                      opacity: _revealed ? 1 : 0,
+                      child: Container(
+                        padding: EdgeInsets.fromLTRB(12, top + 6, 12, 8),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .96),
+                          border: const Border(
+                            bottom: BorderSide(color: line),
+                          ),
+                          boxShadow: surfaceShadow,
+                        ),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: widget.maxWidth,
+                            ),
+                            child: widget.header,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

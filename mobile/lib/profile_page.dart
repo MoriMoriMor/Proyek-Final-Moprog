@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 import 'game.dart';
 import 'market_screens.dart';
 import 'people_page.dart';
+import 'settings_page.dart';
 import 'share.dart';
 import 'spot.dart';
 import 'spot_views.dart';
@@ -268,52 +269,58 @@ class _ProfilePageState extends State<ProfilePage> {
                     onAction: load,
                   ),
           )
-        : RefreshIndicator(
-            color: piko,
-            edgeOffset: top,
-            onRefresh: load,
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                top + 8,
-                16,
-                widget.embedded ? 140 : 40,
-              ),
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _topRow(p),
-                        const SizedBox(height: 14),
-                        Rise(child: _header(p)),
-                        const SizedBox(height: 14),
-                        Rise(index: 1, child: _streakCard(p)),
-                        const SizedBox(height: 12),
-                        Rise(index: 1, child: _passport()),
-                        const SizedBox(height: 14),
-                        Rise(index: 2, child: _actions(p)),
-                        if (self && widget.extras.isNotEmpty) ...[
-                          const SizedBox(height: 14),
-                          ...widget.extras,
-                        ],
-                        const SizedBox(height: 10),
-                        _tabs(),
-                        const SizedBox(height: 12),
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 250),
-                          child: KeyedSubtree(
-                            key: ValueKey(tab),
-                            child: _tabBody(wide),
+        : ScrollRevealShell(
+            maxWidth: 760,
+            header: _topRow(p),
+            child: RefreshIndicator(
+              color: piko,
+              edgeOffset: top,
+              onRefresh: load,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  top + 8,
+                  16,
+                  widget.embedded ? 140 : 40,
+                ),
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _topRow(p),
+                          const SizedBox(height: 12),
+                          Rise(child: _header(p)),
+                          if (GameState.instance.signedIn && p.id.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Rise(index: 1, child: _streakCard(p)),
+                          ],
+                          const SizedBox(height: 10),
+                          Rise(index: 1, child: _passport()),
+                          const SizedBox(height: 12),
+                          Rise(index: 2, child: _actions(p)),
+                          if (self && widget.extras.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            ...widget.extras,
+                          ],
+                          const SizedBox(height: 8),
+                          _tabs(),
+                          const SizedBox(height: 10),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 250),
+                            child: KeyedSubtree(
+                              key: ValueKey(tab),
+                              child: _tabBody(wide),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
     if (widget.embedded) return body;
@@ -345,13 +352,17 @@ class _ProfilePageState extends State<ProfilePage> {
           onTap: () => openPeople(context, repo),
         ),
         const SizedBox(width: 8),
-      ],
-      if (self && widget.onSignOut != null)
         GlassButton(
-          glyph: Glyph.exit,
-          label: 'Keluar',
-          onTap: widget.onSignOut!,
+          glyph: Glyph.settings,
+          label: 'Pengaturan',
+          onTap: () => openSettings(
+            context,
+            repo,
+            onChanged: load,
+            onSignOut: widget.onSignOut,
+          ),
         ),
+      ],
     ],
   );
 
@@ -437,51 +448,47 @@ class _ProfilePageState extends State<ProfilePage> {
     ],
   );
 
-  /// Kartu streak yang bisa dilihat semua orang. Apinya berevolusi.
+  /// Kartu streak ringkas khusus pengguna berakun.
   Widget _streakCard(UserProfile p) {
     final days = self
         ? math.max(GameState.instance.streak, p.streak)
         : p.streak;
-    final best = math.max(days, p.bestStreak);
     final tier = flameTierOf(days);
-    final next = nextFlameTier(days);
     return Bouncy(
       scale: .98,
       onTap: self ? () => openQuests(context) : null,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: line, width: 1.5),
-          boxShadow: surfaceShadow,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: line, width: 1.4),
         ),
         child: Row(
           children: [
-            StreakFlame(streak: days, size: 62),
+            StreakFlame(streak: days, size: 34),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('$days hari streak', style: display(22)),
-                  Text(
-                    tier.name,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: tier.stroke,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    self && next != null
-                        ? 'Rekor $best hari · ${next.from - days} hari lagi jadi ${next.name}'
-                        : 'Rekor $best hari',
-                    style: small.copyWith(fontSize: 12),
-                  ),
-                ],
+              child: Text(
+                '$days hari · ${tier.name}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                  color: ink,
+                ),
               ),
             ),
+            if (self)
+              Text(
+                'Level ${GameState.instance.level}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12.5,
+                  color: tier.stroke,
+                ),
+              ),
           ],
         ),
       ),
@@ -495,11 +502,6 @@ class _ProfilePageState extends State<ProfilePage> {
         glyph: Glyph.pin,
         color: coral,
         text: '${stats.cities} kota',
-      ),
-      _PassportChip(
-        glyph: Glyph.heart,
-        color: coral,
-        text: '${compact(stats.likes)} suka',
       ),
       _PassportChip(
         glyph: Glyph.bookmark,
@@ -574,10 +576,10 @@ class _ProfilePageState extends State<ProfilePage> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             onTap: moderationMenu,
             child: SpotIcon(
-              Glyph.shield,
+              Glyph.flag,
               size: 18,
               color: blocked ? danger : ink,
-              accent: blocked ? coral : yellow,
+              accent: blocked ? coral : danger,
             ),
           ),
         ),
@@ -596,7 +598,7 @@ class _ProfilePageState extends State<ProfilePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ListTile(
-                leading: const SpotIcon(Glyph.shield, accent: yellow),
+                leading: const SpotIcon(Glyph.flag, accent: danger),
                 title: const Text(
                   'Laporkan akun',
                   style: TextStyle(fontWeight: FontWeight.w900),
@@ -668,47 +670,41 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           for (final (i, (glyph, label)) in items.indexed)
             Expanded(
-              child: Semantics(
-                selected: tab == i,
-                button: true,
-                label: label,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => tab = i);
-                    loadTab(i);
-                  },
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 6),
-                      SpotIcon(
-                        glyph,
-                        size: 24,
-                        color: tab == i ? ink : muted,
-                        accent: yellow,
-                        tint: tab == i,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w900,
+              child: Tooltip(
+                message: label,
+                child: Semantics(
+                  selected: tab == i,
+                  button: true,
+                  label: label,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => tab = i);
+                      loadTab(i);
+                    },
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 8),
+                        SpotIcon(
+                          glyph,
+                          size: 22,
                           color: tab == i ? ink : muted,
+                          accent: yellow,
+                          tint: tab == i,
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        height: 3,
-                        width: tab == i ? 32 : 0,
-                        decoration: BoxDecoration(
-                          color: ink,
-                          borderRadius: BorderRadius.circular(3),
+                        const SizedBox(height: 8),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          height: 3,
+                          width: tab == i ? 28 : 0,
+                          decoration: BoxDecoration(
+                            color: ink,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -914,30 +910,6 @@ class _GridTile extends StatelessWidget {
                   tint: false,
                 ),
               ),
-            Positioned(
-              left: 7,
-              bottom: 6,
-              right: 6,
-              child: Row(
-                children: [
-                  const SpotIcon(
-                    Glyph.heart,
-                    size: 14,
-                    color: Colors.white,
-                    accent: coral,
-                  ),
-                  const SizedBox(width: 3),
-                  Text(
-                    compact(spot.likes),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),

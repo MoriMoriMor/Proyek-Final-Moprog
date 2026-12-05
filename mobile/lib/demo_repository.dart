@@ -19,6 +19,7 @@ class DemoSpotsRepository extends SpotsRepository {
   String _email = '';
   int _nextUserSeq = 1;
   final Map<String, String> _accounts = {
+    'admin@spots.id': 'u-admin',
     'rara@spots.local': 'u-Rara',
     'bimo@spots.local': 'u-Bimo',
     'nadia@spots.local': 'u-Nadia',
@@ -28,26 +29,33 @@ class DemoSpotsRepository extends SpotsRepository {
     'raka@spots.local': 'u-Raka',
     'tasya@spots.local': 'u-Tasya',
   };
+  static const _adminIds = {'u-admin'};
   final _likes = <String>{'d3'};
   final _saves = <String>{'d2', 'd5'};
   final _ratings = <String, int>{};
   final _comments = <String, List<SpotComment>>{
-    'd1': const [
-      SpotComment(
+    'd1': [
+      const SpotComment(
+        id: 'c-d1-1',
         author: 'Rara',
         userId: 'u-Rara',
         username: 'rara.jalan',
         body: 'Kuahnya juara, wajib nambah kerupuk. @bimo.ngopi ayo balik!',
       ),
-      SpotComment(
+      const SpotComment(
+        id: 'c-d1-2',
         author: 'Bimo',
         userId: 'u-Bimo',
         username: 'bimo.ngopi',
         body: 'Datang sebelum jam 7 biar kebagian.',
+        parentId: 'c-d1-1',
+        replyToUsername: 'rara.jalan',
+        replyToAuthor: 'Rara',
       ),
     ],
-    'd2': const [
-      SpotComment(
+    'd2': [
+      const SpotComment(
+        id: 'c-d2-1',
         author: 'Nadia',
         userId: 'u-Nadia',
         username: 'nadia.naik',
@@ -846,8 +854,22 @@ class DemoSpotsRepository extends SpotsRepository {
   }
 
   @override
-  Future<void> addComment(String postId, String body) async {
+  Future<void> addComment(
+    String postId,
+    String body, {
+    String? parentId,
+    String? replyToUsername,
+  }) async {
     if (_user == null) throw StateError('Masuk dulu untuk berkomentar.');
+    String? replyAuthor;
+    if (parentId != null) {
+      for (final c in _comments[postId] ?? const <SpotComment>[]) {
+        if (c.id == parentId) {
+          replyAuthor = c.author;
+          break;
+        }
+      }
+    }
     (_comments[postId] ??= []).insert(
       0,
       SpotComment(
@@ -857,6 +879,9 @@ class DemoSpotsRepository extends SpotsRepository {
         userId: _user!,
         username: _profiles[_user]?.username ?? '',
         avatar: _profiles[_user]?.avatarPath,
+        parentId: parentId,
+        replyToUsername: replyToUsername,
+        replyToAuthor: replyAuthor,
       ),
     );
   }
@@ -1173,7 +1198,7 @@ class DemoSpotsRepository extends SpotsRepository {
   }
 
   @override
-  Future<bool> isAdmin() async => _user != null;
+  Future<bool> isAdmin() async => _user != null && _adminIds.contains(_user);
 
   @override
   Future<List<StoreApplication>> pendingApplications() async {
@@ -1416,6 +1441,14 @@ class DemoSpotsRepository extends SpotsRepository {
   };
 
   final _profiles = <String, UserProfile>{
+    'u-admin': const UserProfile(
+      id: 'u-admin',
+      username: 'admin.spots',
+      displayName: 'Admin Spots',
+      bio: 'Akun admin resmi untuk review dan ACC pendaftaran toko.',
+      streak: 0,
+      bestStreak: 0,
+    ),
     for (final (name, handle, bio) in const [
       ('Rara', 'rara.jalan', 'Kuliner pinggir jalan > resto mahal.'),
       (

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'game.dart';
 import 'profile_page.dart';
+import 'settings_page.dart';
 import 'spot.dart';
 import 'spot_views.dart';
 import 'spots_repository.dart';
@@ -278,52 +279,69 @@ class _PeoplePageState extends State<PeoplePage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: pale,
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
-            children: [
-              Row(
+  Widget build(BuildContext context) {
+    final header = Row(
+      children: [
+        GlassButton(
+          glyph: Glyph.back,
+          label: 'Kembali',
+          onTap: () => Navigator.maybePop(context),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text('Cari teman', style: display(24))),
+      ],
+    );
+    return Scaffold(
+      backgroundColor: pale,
+      body: ScrollRevealShell(
+        maxWidth: 640,
+        header: header,
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
                 children: [
-                  GlassButton(
-                    glyph: Glyph.back,
-                    label: 'Kembali',
-                    onTap: () => Navigator.maybePop(context),
+                  Row(
+                    children: [
+                      GlassButton(
+                        glyph: Glyph.back,
+                        label: 'Kembali',
+                        onTap: () => Navigator.maybePop(context),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text('Cari teman', style: display(30))),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text('Cari teman', style: display(30))),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: query,
+                    autofocus: true,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    decoration: const InputDecoration(
+                      hintText: 'Nama atau @username',
+                      fillColor: Colors.white,
+                      prefixIcon: Padding(
+                        padding: EdgeInsets.all(13),
+                        child: SpotIcon(Glyph.search, size: 22, accent: yellow),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  PeopleSearchList(
+                    repo: widget.repo,
+                    controller: query,
+                    shrinkWrap: true,
+                  ),
                 ],
               ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: query,
-                autofocus: true,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-                decoration: const InputDecoration(
-                  hintText: 'Nama atau @username',
-                  fillColor: Colors.white,
-                  prefixIcon: Padding(
-                    padding: EdgeInsets.all(13),
-                    child: SpotIcon(Glyph.search, size: 22, accent: yellow),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              PeopleSearchList(
-                repo: widget.repo,
-                controller: query,
-                shrinkWrap: true,
-              ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Panel bawah sidebar desktop: saran teman ringkas.
@@ -416,6 +434,28 @@ class _RailExtrasState extends State<RailExtras> {
             ),
           ),
       ],
+      const SizedBox(height: 10),
+      Bouncy(
+        onTap: () => openSettings(context, widget.repo, onChanged: load),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: pale,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: line),
+          ),
+          child: const Row(
+            children: [
+              SpotIcon(Glyph.settings, size: 18, color: ink, accent: piko),
+              SizedBox(width: 8),
+              Text(
+                'Pengaturan',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+              ),
+            ],
+          ),
+        ),
+      ),
     ],
   );
 }

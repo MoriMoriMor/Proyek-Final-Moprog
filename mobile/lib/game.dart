@@ -70,13 +70,25 @@ class GameState extends ChangeNotifier {
 
   void bind(SpotsRepository repo) {
     _repo = repo;
+    if (!signedIn) {
+      xp = 0;
+      streak = 0;
+      activeDays = [];
+      progress.clear();
+      claimed.clear();
+      notifyListeners();
+    }
   }
+
+  /// Sistem level & streak hanya aktif untuk pengguna yang sudah masuk akun.
+  bool get signedIn => _repo?.userId != null;
 
   bool get onboarded => _prefs?.getBool('onboarded') ?? false;
   Future<void> markOnboarded() async => _prefs?.setBool('onboarded', true);
 
   /// Hadiah sekali untuk orang yang datang lewat kode undangan.
   bool claimInvite(String code) {
+    if (!signedIn) return false;
     if (_prefs?.getString('invite') != null) return false;
     _prefs?.setString('invite', code);
     track('invited');
@@ -95,6 +107,15 @@ class GameState extends ChangeNotifier {
       _prefs = await SharedPreferences.getInstance();
     } catch (_) {
       _prefs = null;
+    }
+    if (_repo != null && !signedIn) {
+      xp = 0;
+      streak = 0;
+      activeDays = [];
+      progress.clear();
+      claimed.clear();
+      notifyListeners();
+      return;
     }
     final p = _prefs;
     xp = p?.getInt('xp') ?? 0;
@@ -162,8 +183,9 @@ class GameState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Catat aksi, beri XP, dan rayakan jika misi atau level tercapai.
+  /// Catat aksi dan beri XP khusus pengguna yang sudah masuk akun.
   void track(String action) {
+    if (_repo != null && !signedIn) return;
     final today = _key(DateTime.now());
     if (_day != today) {
       _day = today;
@@ -775,6 +797,18 @@ class _QuestSheet extends StatelessWidget {
     listenable: GameState.instance,
     builder: (context, _) {
       final game = GameState.instance;
+      if (!game.signedIn) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+            child: EmptyState(
+              title: 'Sistem level khusus pemilik akun.',
+              action: 'Tutup',
+              onAction: () => Navigator.maybePop(context),
+            ),
+          ),
+        );
+      }
       final today = DateTime.now();
       return SafeArea(
         child: SingleChildScrollView(

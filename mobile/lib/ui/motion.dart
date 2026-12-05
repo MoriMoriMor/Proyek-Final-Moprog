@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'theme.dart';
+import 'preferences.dart';
 
-bool calm(BuildContext context) => MediaQuery.disableAnimationsOf(context);
+bool calm(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context) ||
+    AppPreferences.instance.reduceMotion;
 
 const motionQuick = Duration(milliseconds: 140);
 const motionPage = Duration(milliseconds: 280);

@@ -175,13 +175,25 @@ class SpotsRepository {
   }
 
   Future<List<SpotComment>> comments(String postId) async {
-    final rows = await client
-        .from('comments')
-        .select('id,body,user_id,profiles(display_name,username,avatar_path)')
-        .eq('post_id', postId)
-        .order('created_at', ascending: false)
-        .limit(50);
-    return rows.map(SpotComment.fromJson).toList();
+    try {
+      final rows = await client
+          .from('comments')
+          .select(
+            'id,body,user_id,parent_id,profiles(display_name,username,avatar_path)',
+          )
+          .eq('post_id', postId)
+          .order('created_at', ascending: false)
+          .limit(50);
+      return rows.map(SpotComment.fromJson).toList();
+    } catch (_) {
+      final rows = await client
+          .from('comments')
+          .select('id,body,user_id,profiles(display_name,username,avatar_path)')
+          .eq('post_id', postId)
+          .order('created_at', ascending: false)
+          .limit(50);
+      return rows.map(SpotComment.fromJson).toList();
+    }
   }
 
   Future<void> deleteComment(String commentId) async {
@@ -237,14 +249,35 @@ class SpotsRepository {
     }
   }
 
-  Future<void> addComment(String postId, String body) async {
+  Future<void> addComment(
+    String postId,
+    String body, {
+    String? parentId,
+    String? replyToUsername,
+  }) async {
     final id = userId;
     if (id == null) throw StateError('Masuk dulu untuk berkomentar.');
-    await client.from('comments').insert({
-      'post_id': postId,
-      'user_id': id,
-      'body': body.trim(),
-    });
+    final clean = body.trim();
+    try {
+      await client.from('comments').insert({
+        'post_id': postId,
+        'user_id': id,
+        'body': clean,
+        if (parentId != null && parentId.isNotEmpty) 'parent_id': parentId,
+      });
+    } catch (_) {
+      final fallbackBody =
+          replyToUsername != null &&
+              replyToUsername.isNotEmpty &&
+              !clean.startsWith('@$replyToUsername')
+          ? '@$replyToUsername $clean'
+          : clean;
+      await client.from('comments').insert({
+        'post_id': postId,
+        'user_id': id,
+        'body': fallbackBody,
+      });
+    }
   }
 
   Future<void> setReaction(String postId, String kind, bool on) async {

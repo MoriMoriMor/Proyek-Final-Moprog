@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'game.dart';
 import 'profile_page.dart';
 import 'spot.dart';
 import 'spot_views.dart';
@@ -135,7 +136,6 @@ class PlaceHighlights extends StatelessWidget {
               from: 12,
               child: _PhotoTile(
                 photo: photos[i],
-                rank: i + 1,
                 repo: repo,
                 onTap: open,
               ),
@@ -150,12 +150,10 @@ class PlaceHighlights extends StatelessWidget {
 class _PhotoTile extends StatelessWidget {
   const _PhotoTile({
     required this.photo,
-    required this.rank,
     required this.repo,
     required this.onTap,
   });
   final PlacePhoto photo;
-  final int rank;
   final SpotsRepository repo;
   final VoidCallback onTap;
 
@@ -190,30 +188,6 @@ class _PhotoTile extends StatelessWidget {
                   ),
                 ),
               ),
-              if (rank <= 3)
-                Positioned(
-                  left: 8,
-                  top: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: yellow,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: ink, width: 1.6),
-                    ),
-                    child: Text(
-                      '#$rank',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 11.5,
-                        color: ink,
-                      ),
-                    ),
-                  ),
-                ),
               Positioned(
                 left: 8,
                 right: 8,
@@ -278,16 +252,78 @@ class PlacePage extends StatefulWidget {
 class _PlacePageState extends State<PlacePage> {
   late List<Spot> spots = _sorted(widget.initial);
   int viewMode = 0; // 0: cerita per pengunjung, 1: galeri foto & video bersama
+  final comment = TextEditingController();
+  final commentFocus = FocusNode();
+  late Future<List<SpotComment>> comments = widget.repo.comments(_discussionSpotId);
+  bool sending = false;
+  SpotComment? replyingTo;
+
+  String get _discussionSpotId =>
+      spots.isNotEmpty ? spots.first.id : widget.from.id;
 
   static List<Spot> _sorted(List<Spot> list) =>
       [...list]..sort((a, b) => b.viralScore().compareTo(a.viralScore()));
+
+  @override
+  void dispose() {
+    comment.dispose();
+    commentFocus.dispose();
+    super.dispose();
+  }
 
   Future<void> reload() async {
     final id = widget.from.placeId;
     if (id == null) return;
     try {
       final found = await widget.repo.placeSpots(id);
-      if (mounted) setState(() => spots = _sorted(found));
+      if (mounted) {
+        setState(() {
+          spots = _sorted(found);
+          comments = widget.repo.comments(_discussionSpotId);
+        });
+      }
+    } catch (e) {
+      if (mounted) message(context, friendlyError(e));
+    }
+  }
+
+  Future<void> sendComment() async {
+    if (comment.text.trim().isEmpty) return;
+    if (widget.repo.userId == null) {
+      await openAuth(context, widget.repo);
+      return;
+    }
+    setState(() => sending = true);
+    final target = replyingTo;
+    try {
+      await widget.repo.addComment(
+        _discussionSpotId,
+        comment.text,
+        parentId: target?.id,
+        replyToUsername: target == null
+            ? null
+            : (target.username.isNotEmpty ? target.username : target.author),
+      );
+      GameState.instance.track('comment');
+      comment.clear();
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() {
+        replyingTo = null;
+        comments = widget.repo.comments(_discussionSpotId);
+      });
+      widget.onChanged();
+    } catch (e) {
+      if (mounted) message(context, friendlyError(e));
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Future<void> removeComment(SpotComment c) async {
+    try {
+      await widget.repo.deleteComment(c.id);
+      setState(() => comments = widget.repo.comments(_discussionSpotId));
+      widget.onChanged();
     } catch (e) {
       if (mounted) message(context, friendlyError(e));
     }
@@ -303,146 +339,211 @@ class _PlacePageState extends State<PlacePage> {
     return Scaffold(
       backgroundColor: pale,
       body: SpotsBackdrop(
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: RefreshIndicator(
-                onRefresh: reload,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
-                  children: [
-                    Row(
-                      children: [
-                        GlassButton(
-                          glyph: Glyph.back,
-                          label: 'Kembali',
-                          onTap: () => Navigator.maybePop(context),
-                        ),
-                        const Spacer(),
-                        Mascot(kind: category.mascot, size: 52),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: CategorySticker(category),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(widget.from.title, style: display(30, height: 1.05)),
-                    const SizedBox(height: 6),
-                    Text(
-                      [
-                        if (widget.from.city.isNotEmpty) widget.from.city,
-                        '$photoCount foto',
-                        if (videoCount > 0) '$videoCount video',
-                        '${spots.length} cerita dari $people orang',
-                      ].join(' · '),
-                      style: small.copyWith(fontSize: 13.5),
-                    ),
-                    const SizedBox(height: 14),
-                    FrostedSurface(
-                      radius: 20,
-                      sigma: 14,
-                      padding: const EdgeInsets.all(4),
-                      child: Row(
+        child: ScrollRevealShell(
+          maxWidth: 680,
+          header: Row(
+            children: [
+              GlassButton(
+                glyph: Glyph.back,
+                label: 'Kembali',
+                onTap: () => Navigator.maybePop(context),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  widget.from.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: title.copyWith(fontSize: 16),
+                ),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: RefreshIndicator(
+                  onRefresh: reload,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
+                    children: [
+                      Row(
                         children: [
-                          for (final (i, label) in [
-                            (0, 'Cerita (${spots.length})'),
-                            (1, 'Galeri bersama (${mediaItems.length})'),
-                          ])
-                            Expanded(
-                              child: Semantics(
-                                selected: viewMode == i,
-                                button: true,
-                                child: Bouncy(
-                                  scale: .98,
-                                  onTap: () => setState(() => viewMode = i),
-                                  child: AnimatedContainer(
-                                    duration: motionTime(context, motionQuick),
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 9,
-                                      horizontal: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: viewMode == i
-                                          ? piko
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                    child: Text(
-                                      label,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 13,
+                          GlassButton(
+                            glyph: Glyph.back,
+                            label: 'Kembali',
+                            onTap: () => Navigator.maybePop(context),
+                          ),
+                          const Spacer(),
+                          Mascot(kind: category.mascot, size: 52),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: CategorySticker(category),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(widget.from.title, style: display(30, height: 1.05)),
+                      const SizedBox(height: 6),
+                      Text(
+                        [
+                          if (widget.from.city.isNotEmpty) widget.from.city,
+                          '$photoCount foto',
+                          if (videoCount > 0) '$videoCount video',
+                          '${spots.length} cerita dari $people orang',
+                        ].join(' · '),
+                        style: small.copyWith(fontSize: 13.5),
+                      ),
+                      const SizedBox(height: 14),
+                      FrostedSurface(
+                        radius: 20,
+                        sigma: 14,
+                        padding: const EdgeInsets.all(4),
+                        child: Row(
+                          children: [
+                            for (final (i, label) in [
+                              (0, 'Cerita (${spots.length})'),
+                              (1, 'Galeri bersama (${mediaItems.length})'),
+                            ])
+                              Expanded(
+                                child: Semantics(
+                                  selected: viewMode == i,
+                                  button: true,
+                                  child: Bouncy(
+                                    scale: .98,
+                                    onTap: () => setState(() => viewMode = i),
+                                    child: AnimatedContainer(
+                                      duration: motionTime(context, motionQuick),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 9,
+                                        horizontal: 8,
+                                      ),
+                                      decoration: BoxDecoration(
                                         color: viewMode == i
-                                            ? Colors.white
-                                            : ink,
+                                            ? piko
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Text(
+                                        label,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 13,
+                                          color: viewMode == i
+                                              ? Colors.white
+                                              : ink,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    if (spots.isEmpty)
-                      const EmptyState(
-                        title: 'Belum ada\ndokumentasi.',
-                        mood: PikoMood.wow,
-                        kind: MascotKind.pino,
-                      )
-                    else if (viewMode == 1)
-                      GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 210,
-                              mainAxisSpacing: 10,
-                              crossAxisSpacing: 10,
-                              childAspectRatio: .84,
-                            ),
-                        itemCount: mediaItems.length,
-                        itemBuilder: (context, i) => _PhotoTile(
-                          photo: mediaItems[i],
-                          rank: i + 1,
-                          repo: widget.repo,
-                          onTap: () => openSpot(
-                            context,
-                            mediaItems[i].spot,
-                            widget.repo,
-                            () {
-                              widget.onChanged();
-                              reload();
-                            },
-                          ),
-                        ),
-                      )
-                    else
-                      for (final (i, spot) in spots.indexed)
-                        Rise(
-                          index: i,
-                          from: 14,
-                          child: _Documentation(
-                            spot: spot,
-                            rank: i + 1,
+                      const SizedBox(height: 16),
+                      if (spots.isEmpty)
+                        const EmptyState(
+                          title: 'Belum ada\ndokumentasi.',
+                          mood: PikoMood.wow,
+                          kind: MascotKind.pino,
+                        )
+                      else if (viewMode == 1)
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 210,
+                                mainAxisSpacing: 10,
+                                crossAxisSpacing: 10,
+                                childAspectRatio: .84,
+                              ),
+                          itemCount: mediaItems.length,
+                          itemBuilder: (context, i) => _PhotoTile(
+                            photo: mediaItems[i],
                             repo: widget.repo,
-                            current: spot.id == widget.from.id,
-                            onOpen: () =>
-                                openSpot(context, spot, widget.repo, () {
-                                  widget.onChanged();
-                                  reload();
-                                }),
+                            onTap: () => openSpot(
+                              context,
+                              mediaItems[i].spot,
+                              widget.repo,
+                              () {
+                                widget.onChanged();
+                                reload();
+                              },
+                            ),
                           ),
+                        )
+                      else
+                        for (final (i, spot) in spots.indexed)
+                          Rise(
+                            index: i,
+                            from: 14,
+                            child: _Documentation(
+                              spot: spot,
+                              repo: widget.repo,
+                              current: spot.id == widget.from.id,
+                              onOpen: () =>
+                                  openSpot(context, spot, widget.repo, () {
+                                    widget.onChanged();
+                                    reload();
+                                  }),
+                            ),
+                          ),
+                      const SizedBox(height: 18),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: line, width: 1.5),
                         ),
-                  ],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('Obrolan tempat', style: display(20)),
+                            const SizedBox(height: 10),
+                            CommentsThread(
+                              future: comments,
+                              repo: widget.repo,
+                              onReply: (c) {
+                                setState(() => replyingTo = c);
+                                commentFocus.requestFocus();
+                              },
+                              onDelete: removeComment,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SafeArea(
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: CommentComposerBar(
+                controller: comment,
+                focusNode: commentFocus,
+                sending: sending,
+                replyingTo: replyingTo,
+                onCancelReply: () => setState(() => replyingTo = null),
+                onSend: sendComment,
               ),
             ),
           ),
@@ -455,13 +556,11 @@ class _PlacePageState extends State<PlacePage> {
 class _Documentation extends StatelessWidget {
   const _Documentation({
     required this.spot,
-    required this.rank,
     required this.repo,
     required this.current,
     required this.onOpen,
   });
   final Spot spot;
-  final int rank;
   final SpotsRepository repo;
   final bool current;
   final VoidCallback onOpen;
@@ -479,29 +578,9 @@ class _Documentation extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
           child: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: rank <= 3 ? yellow : pale,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '#$rank',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: ink,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Bouncy(
                   onTap: () => openProfile(context, repo, spot.ownerId),

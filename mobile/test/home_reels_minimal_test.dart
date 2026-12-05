@@ -48,7 +48,8 @@ void main() {
     expect(find.text('Lagi viral'), findsNothing);
     expect(find.text('Bisa dipesan'), findsNothing);
     expect(find.textContaining('Level '), findsNothing);
-    expect(find.byType(Piko), findsNothing);
+    // Hanya 1 maskot interaktif langka sebagai pengganti tombol refresh "Dekat kamu".
+    expect(find.byType(Piko), findsOneWidget);
     expect(find.bySemanticsLabel('Peta'), findsOneWidget);
     expect(find.bySemanticsLabel('Cari teman'), findsNothing);
 

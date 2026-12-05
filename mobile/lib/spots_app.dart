@@ -16,6 +16,7 @@ import 'market_screens.dart';
 import 'people_page.dart';
 import 'profile_page.dart';
 import 'reels.dart';
+import 'settings_page.dart';
 import 'share.dart';
 import 'seller_screens.dart';
 import 'route_page.dart';
@@ -26,6 +27,7 @@ import 'welcome.dart';
 import 'ui/map_pin.dart';
 import 'ui/motion.dart';
 import 'ui/piko.dart';
+import 'ui/preferences.dart';
 import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
@@ -164,6 +166,7 @@ class _SpotsShellState extends State<SpotsShell> {
   String? category;
   bool loading = true, locating = false, locationDenied = false;
   bool farAway = false;
+  bool mapFilterOpen = false;
   String? error;
   StreamSubscription<void>? authSubscription;
   Timer? debounce;
@@ -172,11 +175,16 @@ class _SpotsShellState extends State<SpotsShell> {
   @override
   void initState() {
     super.initState();
+    unawaited(AppPreferences.instance.load());
     GameState.instance.bind(repo);
     authSubscription = repo.authChanges.listen((_) {
+      GameState.instance.bind(repo);
       if (mounted) refresh(silent: true);
       syncStreak();
-      GameState.instance.syncFromServer();
+      if (repo.userId != null) {
+        GameState.instance.load();
+        GameState.instance.syncFromServer();
+      }
     });
     unawaited(refresh());
     locate();
@@ -355,6 +363,7 @@ class _SpotsShellState extends State<SpotsShell> {
       tab = index;
       category = null;
       exploreMode = 0;
+      mapFilterOpen = false;
       search.clear();
       if (index == 3) reelStart = 0;
     });
@@ -478,11 +487,14 @@ class _SpotsShellState extends State<SpotsShell> {
       repo: repo,
       loading: loading,
       initialIndex: spots.isEmpty ? 0 : reelStart.clamp(0, spots.length - 1),
-      bottomInset: wide ? 0 : 92 + MediaQuery.paddingOf(context).bottom,
+      bottomInset: wide ? 0 : 72 + MediaQuery.paddingOf(context).bottom,
       onChanged: () => refresh(silent: true),
       onOpenStore: (id) => openStore(context, repo, id),
     ),
-    4 => MarketTab(repo: repo),
+    4 => MarketTab(
+      repo: repo,
+      onOpenProfile: wide ? null : () => chooseTab(5),
+    ),
     5 => _profile(wide),
     _ => _feed(wide),
   };
@@ -516,7 +528,7 @@ class _SpotsShellState extends State<SpotsShell> {
                     ],
                     if (!explore || exploreMode == 0) ...[
                       const SizedBox(height: 12),
-                      CategoryRow(
+                      ExpandableCategoryBar(
                         selected: category,
                         onSelected: chooseCategory,
                       ),
@@ -528,13 +540,7 @@ class _SpotsShellState extends State<SpotsShell> {
                             : position != null
                             ? 'Dekat kamu'
                             : 'Buat kamu',
-                        trailing: explore
-                            ? null
-                            : _LocationChip(
-                                active: position != null,
-                                busy: locating,
-                                onTap: locate,
-                              ),
+                        trailing: explore ? null : const _DekatMascot(),
                       ),
                     ] else
                       Padding(
@@ -559,7 +565,13 @@ class _SpotsShellState extends State<SpotsShell> {
           ),
           if (!explore || exploreMode == 0)
             if (loading)
-              SliverToBoxAdapter(child: _skeleton(wide))
+              SliverToBoxAdapter(
+                child: SpotsAdaptiveLoader(
+                  loading: true,
+                  skeleton: _skeleton(wide),
+                  child: const SizedBox.shrink(),
+                ),
+              )
             else if (error == null && spots.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
@@ -576,11 +588,27 @@ class _SpotsShellState extends State<SpotsShell> {
               )
             else
               _cards(spots, wide),
-          const SliverToBoxAdapter(child: SizedBox(height: 130)),
+          const SliverToBoxAdapter(child: SizedBox(height: 120)),
         ],
       ),
     );
-    return wide ? feed : SpotsBackdrop(market: explore, child: feed);
+    final wrapped = ScrollRevealShell(
+      maxWidth: 1100,
+      header: explore
+          ? _exploreStickyBar(wide)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _topBar(wide),
+                ExpandableCategoryBar(
+                  selected: category,
+                  onSelected: chooseCategory,
+                ),
+              ],
+            ),
+      child: feed,
+    );
+    return wide ? wrapped : SpotsBackdrop(market: explore, child: wrapped);
   }
 
   Widget _cards(List<Spot> items, bool wide) => SliverLayoutBuilder(
@@ -594,6 +622,7 @@ class _SpotsShellState extends State<SpotsShell> {
       return SliverPadding(
         padding: EdgeInsets.symmetric(horizontal: inset),
         sliver: SliverList.builder(
+          addAutomaticKeepAlives: false,
           itemCount: (items.length / columns).ceil(),
           itemBuilder: (context, row) => Padding(
             padding: const EdgeInsets.only(bottom: 20),
@@ -709,17 +738,69 @@ class _SpotsShellState extends State<SpotsShell> {
             ),
           ),
         ),
-        if (!wide) ...[
-          const SizedBox(width: 10),
-          _RoundButton(
-            glyph: Glyph.map,
-            label: 'Peta',
-            accent: mint,
-            onTap: () => chooseTab(2),
-          ),
-        ],
+        const SizedBox(width: 10),
+        _RoundButton(
+          glyph: Glyph.face,
+          label: 'Profil',
+          accent: grape,
+          onTap: () => chooseTab(5),
+        ),
       ],
     ),
+  );
+
+  Widget _exploreStickyBar(bool wide) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Row(
+        children: [
+          if (!wide) ...[
+            GlassButton(
+              glyph: Glyph.back,
+              label: 'Kembali',
+              onTap: () => chooseTab(0),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: TextField(
+              controller: search,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) {
+                if (exploreMode == 0) refresh();
+              },
+              onChanged: (_) {
+                if (exploreMode != 0) return;
+                debounce?.cancel();
+                debounce = Timer(const Duration(milliseconds: 450), refresh);
+              },
+              style: const TextStyle(fontWeight: FontWeight.w800),
+              decoration: InputDecoration(
+                hintText: exploreMode == 1
+                    ? 'Cari nama atau @username'
+                    : 'Cari tempat atau kota',
+                fillColor: pale,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                prefixIcon: const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: SpotIcon(Glyph.search, size: 18, accent: yellow),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _RoundButton(
+            glyph: Glyph.face,
+            label: 'Profil',
+            accent: grape,
+            onTap: () => chooseTab(5),
+          ),
+        ],
+      ),
+    ],
   );
 
   Widget _greeting() {
@@ -771,6 +852,13 @@ class _SpotsShellState extends State<SpotsShell> {
                   child: Text('Jelajah', style: display(34)),
                 ),
               ),
+            ),
+            const SizedBox(width: 8),
+            _RoundButton(
+              glyph: Glyph.face,
+              label: 'Profil',
+              accent: grape,
+              onTap: () => chooseTab(5),
             ),
           ],
         ),
@@ -931,10 +1019,13 @@ class _SpotsShellState extends State<SpotsShell> {
             initialZoom: initialZoom,
             backgroundColor: spotsMapCanvasColor,
             onTap: (_, _) {
-              if (focused >= 0 || expandedClusterSpotId != null) {
+              if (focused >= 0 ||
+                  expandedClusterSpotId != null ||
+                  mapFilterOpen) {
                 setState(() {
                   focused = -1;
                   expandedClusterSpotId = null;
+                  mapFilterOpen = false;
                 });
               }
             },
@@ -974,6 +1065,7 @@ class _SpotsShellState extends State<SpotsShell> {
             SpotsClusterPinsLayer(
               spots: spots,
               mapController: mapController,
+              repo: repo,
               pinSize: 44,
               focusedIndex: focused,
               expandedSpotId: expandedClusterSpotId,
@@ -1009,59 +1101,55 @@ class _SpotsShellState extends State<SpotsShell> {
           top: MediaQuery.paddingOf(context).top + 12,
           left: 16,
           right: 16,
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              if (!wide) ...[
-                GlassButton(
-                  glyph: Glyph.back,
-                  label: 'Kembali',
-                  onTap: () => chooseTab(0),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FrostedSurface(
-                    radius: 22,
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Mascot(
-                          kind: MascotKind.pino,
-                          size: 36,
-                          wave: true,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text('Peta', style: display(26)),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Pill(
-                          color: mint,
-                          child: Text(
-                            loading ? '…' : '${spots.length}',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        ),
-                      ],
+              Row(
+                children: [
+                  if (!wide) ...[
+                    GlassButton(
+                      glyph: Glyph.back,
+                      label: 'Kembali',
+                      onTap: () => chooseTab(0),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _MapTypeFilterButton(
+                        selected: category,
+                        count: spots.length,
+                        loading: loading,
+                        expanded: mapFilterOpen,
+                        onTap: () =>
+                            setState(() => mapFilterOpen = !mapFilterOpen),
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  GlassButton(
+                    glyph: Glyph.locate,
+                    label: 'Lokasiku',
+                    onTap: () {
+                      if (here != null) mapController.move(here, 13);
+                      locate();
+                    },
+                  ),
+                ],
+              ),
+              if (mapFilterOpen)
+                Padding(
+                  padding: EdgeInsets.only(left: wide ? 0 : 54, top: 8),
+                  child: _MapTypeDropdownList(
+                    selected: category,
+                    onPick: (picked) {
+                      setState(() => mapFilterOpen = false);
+                      chooseCategory(picked);
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              GlassButton(
-                glyph: Glyph.locate,
-                label: 'Lokasiku',
-                onTap: () {
-                  if (here != null) mapController.move(here, 13);
-                  locate();
-                },
-              ),
             ],
           ),
         ),
@@ -1145,14 +1233,28 @@ class _SpotsShellState extends State<SpotsShell> {
   Widget _profile(bool wide) {
     final me = repo.userId;
     if (me == null) {
-      return Center(
-        child: EmptyState(
-          title: 'Masuk dulu,\nbiar spotmu awet.',
-          action: 'Masuk / Daftar',
-          mood: PikoMood.wink,
-          kind: MascotKind.piko,
-          onAction: () => openAuth(context, repo),
-        ),
+      final top = MediaQuery.paddingOf(context).top;
+      return Stack(
+        children: [
+          Center(
+            child: EmptyState(
+              title: 'Masuk dulu,\nbiar spotmu awet.',
+              action: 'Masuk / Daftar',
+              mood: PikoMood.wink,
+              kind: MascotKind.piko,
+              onAction: () => openAuth(context, repo),
+            ),
+          ),
+          Positioned(
+            top: top + 12,
+            right: 16,
+            child: GlassButton(
+              glyph: Glyph.settings,
+              label: 'Pengaturan',
+              onTap: () => openSettings(context, repo),
+            ),
+          ),
+        ],
       );
     }
     return ProfilePage(
@@ -1181,124 +1283,289 @@ class _SpotsShellState extends State<SpotsShell> {
 
 // ---------- Komponen kecil ----------
 
-class _LocationChip extends StatelessWidget {
-  const _LocationChip({
-    required this.active,
-    required this.busy,
-    required this.onTap,
-  });
-  final bool active, busy;
-  final VoidCallback onTap;
-
+/// Maskot interaktif pengganti tombol refresh di bagian "Dekat kamu".
+class _DekatMascot extends StatefulWidget {
+  const _DekatMascot();
   @override
-  Widget build(BuildContext context) => Bouncy(
-    onTap: onTap,
-    child: Semantics(
-      button: true,
-      label: active ? 'Lokasi aktif, perbarui' : 'Nyalakan lokasi',
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: line),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (busy)
-              const SizedBox.square(
-                dimension: 14,
-                child: CircularProgressIndicator(strokeWidth: 2.4),
-              )
-            else
-              _Pulse(
-                color: active ? mint : const Color(0xFFC3C8D9),
-                on: active,
-              ),
-            const SizedBox(width: 8),
-            Text(
-              active ? 'Dekatmu' : 'Lokasi off',
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+  State<_DekatMascot> createState() => _DekatMascotState();
 }
 
-class _Pulse extends StatefulWidget {
-  const _Pulse({required this.color, required this.on});
-  final Color color;
-  final bool on;
-  @override
-  State<_Pulse> createState() => _PulseState();
-}
-
-class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
-  late final controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    syncMotion();
-  }
-
-  @override
-  void didUpdateWidget(_Pulse old) {
-    super.didUpdateWidget(old);
-    syncMotion();
-  }
-
-  void syncMotion() {
-    if (!widget.on || calm(context) || !TickerMode.valuesOf(context).enabled) {
-      controller.stop();
-    } else if (!controller.isAnimating) {
-      controller.repeat();
-    }
-  }
+class _DekatMascotState extends State<_DekatMascot> {
+  static const _notes = [
+    'Ketuk aku!',
+    'Lagi ngecek sekitar…',
+    'Ada spot seru!',
+    'Yuk jelajah!',
+  ];
+  int _tapCount = 0;
+  bool _showTip = false;
+  Timer? _hideTip;
 
   @override
   void dispose() {
-    controller.dispose();
+    _hideTip?.cancel();
     super.dispose();
   }
 
+  void _onTap() {
+    HapticFeedback.lightImpact();
+    _hideTip?.cancel();
+    setState(() {
+      _tapCount++;
+      _showTip = true;
+    });
+    _hideTip = Timer(const Duration(milliseconds: 1700), () {
+      if (mounted) setState(() => _showTip = false);
+    });
+  }
+
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 14,
-    child: AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) => Stack(
-        alignment: Alignment.center,
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Piko maskot',
+    child: Bouncy(
+      scale: .9,
+      onTap: _onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (widget.on)
+          if (_showTip)
             Container(
-              width: 6 + controller.value * 12,
-              height: 6 + controller.value * 12,
+              margin: const EdgeInsets.only(right: 6),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 5,
+              ),
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: widget.color.withValues(
-                  alpha: (1 - controller.value) * .5,
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: line),
+                boxShadow: surfaceShadow,
+              ),
+              child: Text(
+                _notes[_tapCount % _notes.length],
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11.5,
+                  color: ink,
                 ),
               ),
             ),
-          Container(
-            width: 9,
-            height: 9,
-            decoration: BoxDecoration(
-              color: widget.color,
-              shape: BoxShape.circle,
-            ),
+          AnimatedRotation(
+            turns: calm(context) ? 0 : (_tapCount % 2 == 1 ? .06 : 0),
+            duration: motionTime(context, motionPage),
+            curve: Curves.elasticOut,
+            child: const Piko(size: 38, mood: PikoMood.happy, wave: true),
           ),
         ],
       ),
     ),
   );
+}
+
+/// Tombol Peta & jumlah destinasi yang dapat ditekan untuk memilih tipe spot.
+/// Warnanya otomatis mengikuti warna tipe spot yang sedang dipilih.
+class _MapTypeFilterButton extends StatelessWidget {
+  const _MapTypeFilterButton({
+    required this.selected,
+    required this.count,
+    required this.loading,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final String? selected;
+  final int count;
+  final bool loading, expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeCat = selected == null ? null : categoryOf(selected!);
+    final bg = activeCat?.color ?? Colors.white;
+    final fg = activeCat == null ? ink : foregroundOn(bg);
+    final badgeBg = activeCat == null ? mint : fg.withValues(alpha: .18);
+    final badgeFg = activeCat == null ? Colors.white : fg;
+
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      label: 'Filter tipe spot peta',
+      child: Bouncy(
+        scale: .97,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: motionTime(context, motionQuick),
+          curve: motionCurve,
+          padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: activeCat == null ? line : fg.withValues(alpha: .28),
+              width: 1.4,
+            ),
+            boxShadow: surfaceShadow,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SpotIcon(
+                activeCat?.glyph ?? Glyph.map,
+                size: 19,
+                color: fg,
+                accent: activeCat == null ? mint : fg,
+                tint: activeCat == null,
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  activeCat?.label ?? 'Peta',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14.5,
+                    color: fg,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  loading ? '…' : '$count',
+                  style: TextStyle(
+                    color: badgeFg,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              AnimatedRotation(
+                turns: expanded ? .5 : 0,
+                duration: motionTime(context, motionQuick),
+                child: SpotIcon(
+                  Glyph.chevronDown,
+                  size: 16,
+                  color: fg,
+                  tint: false,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MapTypeDropdownList extends StatelessWidget {
+  const _MapTypeDropdownList({required this.selected, required this.onPick});
+  final String? selected;
+  final ValueChanged<String?> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [allCategory, ...spotCategories];
+    return FrostedSurface(
+      radius: 20,
+      fill: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 240, maxHeight: 310),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final cat in items)
+                _MapTypeDropdownItem(
+                  cat: cat,
+                  active: selected == cat.key,
+                  onTap: () => onPick(cat.key),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MapTypeDropdownItem extends StatelessWidget {
+  const _MapTypeDropdownItem({
+    required this.cat,
+    required this.active,
+    required this.onTap,
+  });
+  final SpotCategory cat;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = active ? foregroundOn(cat.color) : ink;
+    return Semantics(
+      selected: active,
+      button: true,
+      label: cat.label,
+      child: Bouncy(
+        scale: .98,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: motionTime(context, motionQuick),
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: active ? cat.color : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: active
+                      ? fg.withValues(alpha: .18)
+                      : cat.color.withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: SpotIcon(
+                  cat.glyph,
+                  size: 15,
+                  color: active ? fg : edgeOf(cat.color),
+                  accent: cat.color,
+                  tint: false,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  cat.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                    color: fg,
+                  ),
+                ),
+              ),
+              if (active)
+                SpotIcon(Glyph.check, size: 15, color: fg, tint: false),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Twinkle extends StatefulWidget {
@@ -1366,26 +1633,27 @@ class _FloatingNav extends StatelessWidget {
   final VoidCallback onCreate;
   final bool dark;
 
-  static const left = [0, 3], right = [4, 5];
+  // Beranda (0), Peta (2) | + | Reels (3), Market (4). Profil berada di kanan atas.
+  static const left = [0, 2], right = [3, 4];
 
-  bool active(int index) => index == 0 ? tab <= 2 : tab == index;
+  bool active(int index) => index == 0 ? (tab == 0 || tab == 1) : tab == index;
 
   @override
   Widget build(BuildContext context) => SafeArea(
-    minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+    minimum: const EdgeInsets.fromLTRB(22, 0, 22, 10),
     child: FrostedSurface(
-      radius: 28,
-      sigma: 22,
+      radius: 24,
+      sigma: 20,
       dark: dark,
       shadows: [
         BoxShadow(
-          color: ink.withValues(alpha: dark ? .28 : .13),
-          blurRadius: 28,
-          offset: const Offset(0, 12),
+          color: ink.withValues(alpha: dark ? .24 : .11),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
         ),
       ],
       child: SizedBox(
-        height: 76,
+        height: 54,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Row(
@@ -1406,13 +1674,13 @@ class _FloatingNav extends StatelessWidget {
                   child: Chunky(
                     onTap: onCreate,
                     color: piko,
-                    radius: 20,
-                    depth: 3,
+                    radius: 15,
+                    depth: 2,
                     label: 'Bagikan spot',
-                    padding: const EdgeInsets.all(13),
+                    padding: const EdgeInsets.all(9),
                     child: const SpotIcon(
                       Glyph.plus,
-                      size: 28,
+                      size: 20,
                       color: Colors.white,
                     ),
                   ),
@@ -1462,54 +1730,37 @@ class _NavItem extends StatelessWidget {
           child: AnimatedContainer(
             duration: motionTime(context, motionPage),
             curve: motionCurve,
-            margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+            height: 40,
+            margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: active
                   ? (dark ? const Color(0xFF253257) : pale)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(14),
               border: active
                   ? Border.all(
                       color: dark ? darkGlassBorder : line,
-                      width: 1.2,
+                      width: 1.1,
                     )
                   : null,
-              boxShadow: null,
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                TweenAnimationBuilder<double>(
-                  key: ValueKey(active),
-                  tween: Tween(begin: active ? 0 : 1, end: 1),
-                  duration: motionTime(context, motionPage),
-                  curve: motionCurve,
-                  builder: (_, v, child) => Transform.scale(
-                    scale: active ? .92 + v * .08 : 1,
-                    child: child,
-                  ),
-                  child: SpotIcon(
-                    item.glyph,
-                    size: 24,
-                    color: active ? on : idle,
-                    accent: piko,
-                    tint: active,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 11,
-                      color: active ? (dark ? Colors.white : ink) : idle,
-                    ),
-                  ),
-                ),
-              ],
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(active),
+              tween: Tween(begin: active ? 0 : 1, end: 1),
+              duration: motionTime(context, motionPage),
+              curve: motionCurve,
+              builder: (_, v, child) => Transform.scale(
+                scale: active ? .92 + v * .08 : 1,
+                child: child,
+              ),
+              child: SpotIcon(
+                item.glyph,
+                size: 21,
+                color: active ? on : idle,
+                accent: item.color,
+                tint: active,
+              ),
             ),
           ),
         ),
