@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Preferensi aplikasi yang disimpan lokal di perangkat.
 class AppPreferences extends ChangeNotifier {
   AppPreferences._();
   static final instance = AppPreferences._();

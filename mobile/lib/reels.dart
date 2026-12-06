@@ -18,7 +18,6 @@ import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
-/// Feed vertikal layar penuh. Geser ke atas untuk spot berikutnya.
 class ReelsView extends StatefulWidget {
   const ReelsView({
     super.key,
@@ -168,8 +167,7 @@ class _ReelsViewState extends State<ReelsView> {
                       : const SizedBox.expand(key: ValueKey('selesai')),
                 ),
               ),
-              if (widget.spots.isNotEmpty &&
-                  current == widget.spots.length - 1)
+              if (widget.spots.isNotEmpty && current == widget.spots.length - 1)
                 Positioned(
                   top: headerTop + 4,
                   left: 16,
@@ -890,7 +888,9 @@ class _ReelCommentsSheet extends StatefulWidget {
 class _ReelCommentsSheetState extends State<_ReelCommentsSheet> {
   final controller = TextEditingController();
   final focusNode = FocusNode();
-  late Future<List<SpotComment>> comments = widget.repo.comments(widget.spot.id);
+  late Future<List<SpotComment>> comments = widget.repo.comments(
+    widget.spot.id,
+  );
   SpotComment? replyingTo;
   bool sending = false;
 
@@ -1047,7 +1047,6 @@ class _ReelCommentsSheetState extends State<_ReelCommentsSheet> {
   }
 }
 
-/// Bingkai foto Reels tanpa zoom-in: foto utuh (contain) di atas latar buram gelap.
 class _ReelStillFrame extends StatelessWidget {
   const _ReelStillFrame({required this.backdrop, required this.foreground});
   final Widget backdrop, foreground;

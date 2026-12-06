@@ -15,7 +15,6 @@ import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
-/// Keranjang dipakai bersama oleh semua layar.
 final cart = Cart();
 
 const marketCategories = spotCategories;
@@ -120,8 +119,6 @@ class CartButton extends StatelessWidget {
   );
 }
 
-// ---------- Tab Market ----------
-
 class MarketTab extends StatefulWidget {
   const MarketTab({
     super.key,
@@ -159,11 +156,7 @@ class _MarketTabState extends State<MarketTab> {
         if (calm(context)) {
           _scroll.jumpTo(0);
         } else {
-          _scroll.animateTo(
-            0,
-            duration: motionPage,
-            curve: easyEaseCurve,
-          );
+          _scroll.animateTo(0, duration: motionPage, curve: easyEaseCurve);
         }
       }
       load();
@@ -384,9 +377,9 @@ class _MarketTabState extends State<MarketTab> {
                                             repo: widget.repo,
                                             products:
                                                 storeProducts[stores[row *
-                                                                columns +
-                                                            col]
-                                                        .id] ??
+                                                            columns +
+                                                        col]
+                                                    .id] ??
                                                 const [],
                                             onTap: () => openStore(
                                               context,
@@ -637,8 +630,6 @@ class _Badge extends StatelessWidget {
   );
 }
 
-// ---------- Halaman toko ----------
-
 Future<void> openStore(
   BuildContext context,
   SpotsRepository repo,
@@ -702,7 +693,10 @@ class _StorePageState extends State<StorePage> {
     }
   }
 
-  void _showProductDetail(Store shop, Product product) => showModalBottomSheet<void>(
+  void _showProductDetail(
+    Store shop,
+    Product product,
+  ) => showModalBottomSheet<void>(
     context: context,
     backgroundColor: cardOf(context),
     shape: const RoundedRectangleBorder(
@@ -947,10 +941,8 @@ class _StorePageState extends State<StorePage> {
                                     child: _ProductCard(
                                       product: products[i],
                                       repo: widget.repo,
-                                      onTap: () => _showProductDetail(
-                                        shop,
-                                        products[i],
-                                      ),
+                                      onTap: () =>
+                                          _showProductDetail(shop, products[i]),
                                     ),
                                   ),
                                 ),
@@ -1263,8 +1255,6 @@ class _Stepper extends StatelessWidget {
     ),
   );
 }
-
-// ---------- Keranjang dan checkout ----------
 
 Future<void> openCart(BuildContext context, SpotsRepository repo) =>
     showModalBottomSheet<void>(
@@ -1617,8 +1607,6 @@ class _SummaryRow extends StatelessWidget {
     ),
   );
 }
-
-// ---------- Pesanan ----------
 
 Color statusColor(String status) => switch (status) {
   'menunggu' => caramel,
@@ -2045,7 +2033,6 @@ class OrderTimeline extends StatelessWidget {
   }
 }
 
-/// Daftar pesanan pembeli, dipakai di Profil.
 class MyOrders extends StatefulWidget {
   const MyOrders({super.key, required this.repo});
   final SpotsRepository repo;

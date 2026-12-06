@@ -21,7 +21,6 @@ Future<void> openPeople(BuildContext context, SpotsRepository repo) =>
       MaterialPageRoute(builder: (_) => PeoplePage(repo: repo)),
     );
 
-/// Tombol ikuti yang langsung berubah dan memantul.
 class FollowButton extends StatefulWidget {
   const FollowButton({
     super.key,
@@ -103,8 +102,6 @@ class _FollowButtonState extends State<FollowButton> {
   );
 }
 
-/// Pencarian dan saran teman yang bisa dipakai mandiri atau di dalam halaman
-/// Jelajah terpadu.
 class PeopleSearchList extends StatefulWidget {
   const PeopleSearchList({
     super.key,
@@ -267,7 +264,6 @@ class _PeopleSearchListState extends State<PeopleSearchList> {
   }
 }
 
-/// Cari teman dan lihat saran orang untuk diikuti.
 class PeoplePage extends StatefulWidget {
   const PeoplePage({super.key, required this.repo});
   final SpotsRepository repo;
@@ -358,7 +354,6 @@ class _PeoplePageState extends State<PeoplePage> {
   }
 }
 
-/// Panel bawah sidebar desktop: saran teman ringkas.
 class RailExtras extends StatefulWidget {
   const RailExtras({super.key, required this.repo});
   final SpotsRepository repo;

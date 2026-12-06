@@ -14,8 +14,13 @@ import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
-Future<void> openRoute(BuildContext context, Spot spot) =>
-    openRouteTo(context, spot.title, spot.lat, spot.lng, category: spot.category);
+Future<void> openRoute(BuildContext context, Spot spot) => openRouteTo(
+  context,
+  spot.title,
+  spot.lat,
+  spot.lng,
+  category: spot.category,
+);
 
 Future<void> openRouteTo(
   BuildContext context,
@@ -39,7 +44,6 @@ enum Travel {
   const Travel(this.label, this.profile, this.slowdown);
   final String label, profile;
 
-  /// Motor lebih gesit di kota; mobil sedikit lebih lama.
   final double slowdown;
 }
 

@@ -17,8 +17,6 @@ import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
-/// Alamat publik untuk tautan bagikan. Ganti lewat
-/// `--dart-define=SHARE_BASE_URL=https://domain-kamu` saat build.
 const shareBase = String.fromEnvironment(
   'SHARE_BASE_URL',
   defaultValue: 'https://morimorimor.github.io/Proyek-Final-Moprog',
@@ -34,7 +32,6 @@ String inviteCode(String userId) {
   return clean.length >= 6 ? clean.substring(0, 6) : clean.padRight(6, 'X');
 }
 
-/// Membaca tautan masuk seperti `/s/id`, `/t/id`, `/i/kode`, atau `?spot=id`.
 ({String kind, String value})? parseIncoming(Uri uri) {
   final q = uri.queryParameters;
   if (q['spot'] != null) return (kind: 's', value: q['spot']!);
@@ -315,8 +312,6 @@ class _Action extends StatelessWidget {
   );
 }
 
-// ---------- Kartu yang dibagikan (ukuran story 9:16) ----------
-
 class _CardFrame extends StatelessWidget {
   const _CardFrame({
     required this.colors,
@@ -338,7 +333,6 @@ class _CardFrame extends StatelessWidget {
     ),
     child: Stack(
       children: [
-        // Kata besar bergaris di latar, seperti poster.
         Positioned(
           left: -10,
           top: 150,

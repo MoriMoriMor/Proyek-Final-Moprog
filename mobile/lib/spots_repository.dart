@@ -6,8 +6,6 @@ import 'market.dart';
 
 import 'spot.dart';
 
-/// Halaman tujuan link konfirmasi email. Daftarkan juga di Supabase:
-/// Authentication → URL Configuration → Redirect URLs.
 const confirmUrl = String.fromEnvironment(
   'CONFIRM_URL',
   defaultValue: 'https://morimorimor.github.io/Proyek-Final-Moprog/confirm/',
@@ -31,10 +29,12 @@ class SpotsRepository {
 
   Stream<void> get authChanges => client.auth.onAuthStateChange;
 
-  Future<void> signIn(String email, String password) => client.auth
-      .signInWithPassword(email: email.trim().toLowerCase(), password: password);
+  Future<void> signIn(String email, String password) =>
+      client.auth.signInWithPassword(
+        email: email.trim().toLowerCase(),
+        password: password,
+      );
 
-  /// Cek apakah username memenuhi pola dan belum dipakai pengguna lain.
   Future<bool> isUsernameAvailable(
     String username, {
     String? excludeUserId,
@@ -50,7 +50,6 @@ class SpotsRepository {
     return excludeUserId != null && row['id'] == excludeUserId;
   }
 
-  /// Mengembalikan `false` jika akun perlu dikonfirmasi lewat email.
   Future<bool> signUp(
     String name,
     String email,
@@ -77,14 +76,9 @@ class SpotsRepository {
     final response = await client.auth.signUp(
       email: cleanEmail,
       password: password,
-      data: {
-        'display_name': name.trim(),
-        'username': ?cleanHandle,
-      },
+      data: {'display_name': name.trim(), 'username': ?cleanHandle},
       emailRedirectTo: confirmUrl,
     );
-    // Saat konfirmasi email aktif, Supabase mengembalikan identities kosong
-    // apabila alamat email sudah terdaftar sebelumnya.
     final identities = response.user?.identities;
     if (response.user == null || (identities != null && identities.isEmpty)) {
       throw StateError('Email ini sudah terdaftar. Silakan masuk.');
@@ -92,8 +86,6 @@ class SpotsRepository {
     return response.session != null;
   }
 
-  /// Alamat yang membuka aplikasi lagi setelah login Google di browser.
-  /// Daftarkan juga di Supabase: Authentication → URL Configuration.
   static const authCallback = 'io.spots.app://login-callback';
 
   Future<void> signInWithGoogle() async {
@@ -139,8 +131,6 @@ class SpotsRepository {
         .toList();
   }
 
-  /// Satu spot untuk tautan yang dibagikan. Angka interaksi dimuat ulang
-  /// saat halaman detail dibuka dari feed.
   Future<Spot?> spotById(String id) async {
     final row = await client
         .from('posts')
@@ -235,9 +225,7 @@ class SpotsRepository {
       for (final raw in rows)
         if (!blockedIds.contains((raw as Map)['user_id']?.toString() ?? ''))
           () {
-            final base = SpotComment.fromJson(
-              Map<String, dynamic>.from(raw),
-            );
+            final base = SpotComment.fromJson(Map<String, dynamic>.from(raw));
             return base.copyWith(
               likes: likeCounts[base.id] ?? 0,
               liked: myLiked.contains(base.id),
@@ -268,11 +256,9 @@ class SpotsRepository {
     await client.from('comments').delete().eq('id', commentId);
   }
 
-  /// Semua dokumentasi di satu tempat, dari yang paling viral.
   Future<List<Spot>> placeSpots(String placeId) =>
       feed(mode: 'place', user: placeId);
 
-  /// Tempat terdaftar di sekitar titik, untuk dipilih saat membuat spot.
   Future<List<Place>> nearbyPlaces(
     double lat,
     double lng, {
@@ -299,7 +285,6 @@ class SpotsRepository {
         .eq('id', spotId);
   }
 
-  /// Hapus spot milik sendiri beserta file fotonya.
   Future<void> deleteSpot(Spot spot) async {
     if (userId == null || spot.ownerId != userId) {
       throw StateError('Hanya pemilik yang bisa menghapus spot ini.');
@@ -399,19 +384,17 @@ class SpotsRepository {
       place = placeId;
     } else {
       try {
-        place =
-            await client.rpc(
-                  'resolve_or_create_place',
-                  params: {
-                    'p_place_id': null,
-                    'p_name': title.trim(),
-                    'p_category': category,
-                    'p_city': city.trim(),
-                    'p_lat': lat,
-                    'p_lng': lng,
-                  },
-                )
-                as String;
+        place = await client.rpc(
+          'resolve_or_create_place',
+          params: {
+            'p_place_id': null,
+            'p_name': title.trim(),
+            'p_category': category,
+            'p_city': city.trim(),
+            'p_lat': lat,
+            'p_lng': lng,
+          },
+        ) as String;
       } on PostgrestException {
         final norm = title.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
         final existing = await nearbyPlaces(lat, lng, query: title.trim());
@@ -528,8 +511,6 @@ class SpotsRepository {
     }
   }
 
-  // ---------- Marketplace ----------
-
   String _need() {
     final id = userId;
     if (id == null) throw StateError('Masuk dulu ya.');
@@ -590,7 +571,6 @@ class SpotsRepository {
     return rows.map(Product.fromJson).toList();
   }
 
-  /// Katalog barang aktif per toko untuk etalase toko.
   Future<Map<String, List<Product>>> activeStoreProducts() async {
     final rows = await client
         .from('products')
@@ -757,7 +737,6 @@ class SpotsRepository {
         params: {'p_application': id, 'p_approve': approve, 'p_reason': reason},
       );
 
-  /// Mengembalikan id pesanan. Total dihitung ulang oleh database.
   Future<String> placeOrder({
     required Cart cart,
     required String fulfillment,
@@ -823,7 +802,6 @@ class SpotsRepository {
     return rows.map(StoreOrder.fromJson).toList();
   }
 
-  /// Aksi pesanan: accept, reject, confirm_payment, advance, report_payment, cancel.
   Future<void> orderAction(String orderId, String action, [String? reason]) {
     final function = switch (action) {
       'accept' => 'accept_order',
@@ -839,33 +817,24 @@ class SpotsRepository {
     );
   }
 
-  // ---------- Profil sosial ----------
-
-  /// Alamat gambar profil; null jika belum ada foto.
   String? avatarUrl(String? path) =>
       path == null || path.isEmpty ? null : publicMediaUrl(path);
 
   static const _profileColumns =
       'id, username, display_name, bio, avatar_path, streak, best_streak';
 
-  /// Menyimpan streak supaya tampil di profil untuk orang lain.
   Future<void> syncStreak(int streak) async {
     if (userId == null) return;
     await client.rpc('sync_streak', params: {'p_streak': streak});
   }
 
-  /// Ambil XP, streak, dan progres misi harian dari server.
   Future<ServerGameState?> fetchGameState(String day) async {
     if (userId == null) return null;
-    final row = await client.rpc(
-      'get_game_state',
-      params: {'p_day': day},
-    );
+    final row = await client.rpc('get_game_state', params: {'p_day': day});
     if (row == null) return null;
     return ServerGameState.fromJson(Map<String, dynamic>.from(row as Map));
   }
 
-  /// Catat aksi gamifikasi ke server dan terima XP terbaru.
   Future<GameActionResult?> recordGameAction(String action, String day) async {
     if (userId == null) return null;
     final row = await client.rpc(
@@ -907,7 +876,6 @@ class SpotsRepository {
         : ProfileStats.fromJson(Map<String, dynamic>.from(rows.first as Map));
   }
 
-  /// Orang yang belum diikuti, untuk "Saran teman".
   Future<List<UserProfile>> suggestedUsers({int limit = 8}) async {
     final me = userId;
     final skip = <String>{?me};
@@ -930,7 +898,6 @@ class SpotsRepository {
         .toList();
   }
 
-  /// Apakah akun yang sedang masuk mengikuti [ids].
   Future<Set<String>> followingAmong(List<String> ids) async {
     final me = userId;
     if (me == null || ids.isEmpty) return {};
@@ -969,7 +936,6 @@ class SpotsRepository {
     }
   }
 
-  /// [followers] true untuk daftar pengikut, false untuk yang diikuti.
   Future<List<UserProfile>> followList(
     String id, {
     required bool followers,
@@ -1067,8 +1033,6 @@ class SpotsRepository {
     }
   }
 
-  // ---------- Moderasi ----------
-
   Future<void> reportContent({
     required String targetType,
     required String targetId,
@@ -1078,21 +1042,20 @@ class SpotsRepository {
     if (me == null) throw StateError('Masuk dulu ya.');
     final text = reason.trim();
     if (text.length < 3) throw StateError('Alasan terlalu singkat.');
-    await client.from('reports').upsert(
-      {
-        'reporter_id': me,
-        'target_type': targetType,
-        'target_id': targetId,
-        'reason': text,
-      },
-      onConflict: 'reporter_id,target_type,target_id',
-    );
+    await client.from('reports').upsert({
+      'reporter_id': me,
+      'target_type': targetType,
+      'target_id': targetId,
+      'reason': text,
+    }, onConflict: 'reporter_id,target_type,target_id');
   }
 
   Future<void> setBlocked(String targetUserId, bool block) async {
     final me = userId;
     if (me == null) throw StateError('Masuk dulu ya.');
-    if (me == targetUserId) throw StateError('Tidak bisa memblokir diri sendiri.');
+    if (me == targetUserId) {
+      throw StateError('Tidak bisa memblokir diri sendiri.');
+    }
     if (block) {
       await client.from('user_blocks').upsert({
         'blocker_id': me,

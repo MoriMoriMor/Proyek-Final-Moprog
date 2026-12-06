@@ -71,8 +71,6 @@ String compact(int value) => value >= 1000
     ? '${(value / 1000).toStringAsFixed(value >= 10000 ? 0 : 1)}rb'
     : '$value';
 
-/// Status suka dan simpan yang langsung berubah di layar,
-/// lalu dikembalikan jika permintaan ke server gagal.
 class Reactions extends ChangeNotifier {
   Reactions(Spot spot)
     : liked = spot.liked,
@@ -551,27 +549,23 @@ class _SpotGalleryState extends State<SpotGallery> {
   }
 }
 
-/// Sampul foto kategori untuk data demo dan cadangan media.
 class DemoCover extends StatelessWidget {
   const DemoCover({super.key, required this.seed, this.fit = BoxFit.cover});
   final String seed;
   final BoxFit fit;
 
-  static String _assetFor(String categoryKey, int hash) =>
-      switch (categoryKey) {
-        'kuliner' => hash.isEven
-            ? 'assets/photos/kuliner.jpg'
-            : 'assets/photos/sate.jpg',
-        'kafe' => hash.isEven
-            ? 'assets/photos/hangout.jpg'
-            : 'assets/photos/nongkrong.jpg',
-        'belanja' => hash.isEven
-            ? 'assets/photos/nongkrong.jpg'
-            : 'assets/photos/sate.jpg',
-        _ => hash.isEven
-            ? 'assets/photos/taman.jpg'
-            : 'assets/photos/hangout.jpg',
-      };
+  static String _assetFor(
+    String categoryKey,
+    int hash,
+  ) => switch (categoryKey) {
+    'kuliner' =>
+      hash.isEven ? 'assets/photos/kuliner.jpg' : 'assets/photos/sate.jpg',
+    'kafe' =>
+      hash.isEven ? 'assets/photos/hangout.jpg' : 'assets/photos/nongkrong.jpg',
+    'belanja' =>
+      hash.isEven ? 'assets/photos/nongkrong.jpg' : 'assets/photos/sate.jpg',
+    _ => hash.isEven ? 'assets/photos/taman.jpg' : 'assets/photos/hangout.jpg',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -581,11 +575,7 @@ class DemoCover extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          _assetFor(key, hash),
-          fit: fit,
-          gaplessPlayback: true,
-        ),
+        Image.asset(_assetFor(key, hash), fit: fit, gaplessPlayback: true),
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -1133,7 +1123,11 @@ class _SpotDetailState extends State<SpotDetail> {
                           index: 1,
                           child: Text(
                             spot.title,
-                            style: display(32, color: inkOf(context), height: 1.05),
+                            style: display(
+                              32,
+                              color: inkOf(context),
+                              height: 1.05,
+                            ),
                           ),
                         ),
                       ],
@@ -1325,7 +1319,6 @@ class _SpotDetailState extends State<SpotDetail> {
   }
 }
 
-/// Daftar komentar bersarang (mendukung balas komentar) untuk Post, Destinasi, dan Reels.
 class CommentsThread extends StatefulWidget {
   const CommentsThread({
     super.key,
@@ -1376,8 +1369,7 @@ class _CommentsThreadState extends State<CommentsThread> {
   }
 
   Future<void> _commentMenu(SpotComment c) async {
-    final targetName =
-        c.username.isNotEmpty ? '@${c.username}' : c.author;
+    final targetName = c.username.isNotEmpty ? '@${c.username}' : c.author;
     final choice = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
@@ -1583,7 +1575,6 @@ class _CommentsThreadState extends State<CommentsThread> {
   );
 }
 
-/// Bilah input komentar + indikator balasan ("Membalas @username").
 class CommentComposerBar extends StatelessWidget {
   const CommentComposerBar({
     super.key,
@@ -1673,7 +1664,9 @@ class CommentComposerBar extends StatelessWidget {
                     hintText: target == null
                         ? 'Tulis sesuatu…'
                         : 'Tulis balasan…',
-                    hintStyle: TextStyle(color: darkMode ? Colors.white54 : muted),
+                    hintStyle: TextStyle(
+                      color: darkMode ? Colors.white54 : muted,
+                    ),
                     fillColor: darkMode ? const Color(0xFF233054) : pale,
                     counterText: '',
                     contentPadding: const EdgeInsets.symmetric(
@@ -1881,7 +1874,9 @@ class _Bubble extends StatelessWidget {
                                       style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 11.5,
-                                        color: comment.liked ? coral : subtleInk,
+                                        color: comment.liked
+                                            ? coral
+                                            : subtleInk,
                                       ),
                                     ),
                                   ],
@@ -2160,12 +2155,7 @@ class _AuthSheetState extends State<AuthSheet> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       prefixIcon: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-        child: SpotIcon(
-          glyph,
-          size: 20,
-          color: inkOf(context),
-          accent: accent,
-        ),
+        child: SpotIcon(glyph, size: 20, color: inkOf(context), accent: accent),
       ),
       suffixIcon: suffix,
       border: OutlineInputBorder(
@@ -2251,7 +2241,6 @@ class _AuthSheetState extends State<AuthSheet> {
                         ),
                         const SizedBox(height: 14),
                       ],
-                      // Baris judul bergaya Recenter: tombol bundar kiri, judul tengah, maskot kanan
                       Row(
                         children: [
                           if (canPop)
@@ -2279,7 +2268,9 @@ class _AuthSheetState extends State<AuthSheet> {
                             const SizedBox(width: 40, height: 40),
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
                               child: Column(
                                 children: [
                                   FittedBox(
@@ -2340,7 +2331,6 @@ class _AuthSheetState extends State<AuthSheet> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      // Kartu formulir bersih dengan tepi kaca
                       Container(
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
@@ -2386,7 +2376,8 @@ class _AuthSheetState extends State<AuthSheet> {
                                           onChanged: (_) =>
                                               customUsername = true,
                                           decoration: _fieldDecoration(
-                                            hint: 'Username unik (mis. rara.sby)',
+                                            hint:
+                                                'Username unik (mis. rara.sby)',
                                             glyph: Glyph.compass,
                                             accent: piko,
                                           ),
@@ -2476,7 +2467,6 @@ class _AuthSheetState extends State<AuthSheet> {
                                     ),
                             ),
                             const SizedBox(height: 16),
-                            // Tombol biru penuh menyeluruh tanpa ikon pesawat
                             Semantics(
                               button: true,
                               enabled: !busy,
@@ -2576,7 +2566,6 @@ class _AuthSheetState extends State<AuthSheet> {
                             ),
                           ),
                         ),
-                      // Pil putih bersih untuk Google (gaya tombol Surprise me di Recenter)
                       Bouncy(
                         onTap: busy ? null : googleSignIn,
                         scale: .98,
@@ -2749,7 +2738,6 @@ class _StoreTeaserState extends State<_StoreTeaser> {
   );
 }
 
-/// "Bareng @teman" di bawah penulis spot.
 class _TaggedRow extends StatelessWidget {
   const _TaggedRow({required this.repo, required this.postId});
   final SpotsRepository repo;

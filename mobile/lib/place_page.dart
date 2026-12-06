@@ -11,11 +11,8 @@ import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
-/// Satu foto dari dokumentasi sebuah tempat, beserta spot asalnya.
 typedef PlacePhoto = ({Spot spot, SpotMedia media});
 
-/// Foto dari semua dokumentasi di satu tempat, diurutkan dari spot paling
-/// viral (memperhitungkan umur unggahan). Hanya foto supaya sorotan ringan.
 List<PlacePhoto> rankedPhotos(List<Spot> spots, {int limit = 10}) {
   final sorted = [...spots]
     ..sort((a, b) => b.viralScore().compareTo(a.viralScore()));
@@ -30,12 +27,7 @@ List<PlacePhoto> rankedPhotos(List<Spot> spots, {int limit = 10}) {
   return out;
 }
 
-/// Semua media (foto dan video) dari seluruh pengunjung sebuah tempat,
-/// diurutkan dari spot paling viral.
-List<PlacePhoto> allPlaceMedia(
-  List<Spot> spots, {
-  String? mediaType,
-}) {
+List<PlacePhoto> allPlaceMedia(List<Spot> spots, {String? mediaType}) {
   final sorted = [...spots]
     ..sort((a, b) => b.viralScore().compareTo(a.viralScore()));
   return [
@@ -60,9 +52,6 @@ Future<void> openPlace(
   ),
 );
 
-/// Sorotan di halaman detail: 10 foto paling viral dari semua orang yang
-/// mendokumentasikan tempat ini. Hanya muncul bila ada lebih dari satu
-/// dokumentasi.
 class PlaceHighlights extends StatelessWidget {
   const PlaceHighlights({
     super.key,
@@ -137,11 +126,7 @@ class PlaceHighlights extends StatelessWidget {
             itemBuilder: (context, i) => Rise(
               index: i,
               from: 12,
-              child: _PhotoTile(
-                photo: photos[i],
-                repo: repo,
-                onTap: open,
-              ),
+              child: _PhotoTile(photo: photos[i], repo: repo, onTap: open),
             ),
           ),
         ),
@@ -233,8 +218,6 @@ class _PhotoTile extends StatelessWidget {
   );
 }
 
-/// Semua dokumentasi satu tempat dari semua pengunggah, dari yang paling
-/// viral ke yang paling sepi.
 class PlacePage extends StatefulWidget {
   const PlacePage({
     super.key,
@@ -254,10 +237,12 @@ class PlacePage extends StatefulWidget {
 
 class _PlacePageState extends State<PlacePage> {
   late List<Spot> spots = _sorted(widget.initial);
-  int viewMode = 0; // 0: cerita per pengunjung, 1: galeri foto & video bersama
+  int viewMode = 0;
   final comment = TextEditingController();
   final commentFocus = FocusNode();
-  late Future<List<SpotComment>> comments = widget.repo.comments(_discussionSpotId);
+  late Future<List<SpotComment>> comments = widget.repo.comments(
+    _discussionSpotId,
+  );
   bool sending = false;
   SpotComment? replyingTo;
 
@@ -412,7 +397,10 @@ class _PlacePageState extends State<PlacePage> {
                         value: viewMode,
                         onChanged: (i) => setState(() => viewMode = i),
                         segments: [
-                          SpotsSegment(value: 0, label: 'Cerita (${spots.length})'),
+                          SpotsSegment(
+                            value: 0,
+                            label: 'Cerita (${spots.length})',
+                          ),
                           SpotsSegment(
                             value: 1,
                             label: 'Galeri (${mediaItems.length})',
@@ -474,7 +462,10 @@ class _PlacePageState extends State<PlacePage> {
                         decoration: BoxDecoration(
                           color: cardOf(context),
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: lineOf(context), width: 1.5),
+                          border: Border.all(
+                            color: lineOf(context),
+                            width: 1.5,
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,

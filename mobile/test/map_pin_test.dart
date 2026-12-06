@@ -39,84 +39,83 @@ Spot _spot({
 );
 
 void main() {
-  test('beberapa post pada satu tempat digabung jadi satu grup dan satu label', () {
-    final spots = [
-      _spot(
-        id: 's1',
-        title: 'tempat',
-        lat: -7.2820,
-        lng: 112.7950,
-        placeId: 'p-its',
-        likes: 2,
-      ),
-      _spot(
-        id: 's2',
-        title: 'tempat',
-        lat: -7.2821,
-        lng: 112.7951,
-        placeId: 'p-its',
-        likes: 9,
-      ),
-      // Post tanpa placeId tetapi nama & lokasi di tempat yang sama (< 250 m)
-      _spot(
-        id: 's3',
-        title: '  TEMPAT ',
-        lat: -7.2822,
-        lng: 112.7952,
-        likes: 4,
-      ),
-      // Tempat berbeda
-      _spot(
-        id: 's4',
-        title: 'rawon setan',
-        lat: -7.2590,
-        lng: 112.7380,
-        placeId: 'p-rawon',
-      ),
-    ];
-
-    final groups = groupSpotsByPlace(spots);
-    expect(groups.length, 2);
-    expect(groups.first.indices, [0, 1, 2]);
-    // Saat tidak fokus, wakil grup adalah yang paling ramai (s2)
-    expect(groups.first.representative(spots).id, 's2');
-    // Saat fokus ke indeks 0, wakil mengikuti spot fokus
-    expect(groups.first.representative(spots, 0).id, 's1');
-
-    // Bahkan bila dua permintaan label identik berdekatan masuk ke solver kartografi,
-    // hanya 1 label berkapitalisasi rapi ("Tempat") yang digambar dan menghindar dari _MeDot.
-    const pinTip = Offset(180, 160);
-    final pRect = chibiPinBounds(tipAnchor: pinTip, size: 44);
-    final meDotRect = Rect.fromCircle(center: const Offset(180, 170), radius: 13);
-
-    final labels = solveCartographicMapLabels(
-      safeBounds: const Rect.fromLTWH(8, 8, 360, 420),
-      requests: [
-        PinLabelRequest(
-          tipAnchor: pinTip,
-          pinRect: pRect,
-          color: tomato,
-          label: 'tempat',
-          active: true,
+  test(
+    'beberapa post pada satu tempat digabung jadi satu grup dan satu label',
+    () {
+      final spots = [
+        _spot(
+          id: 's1',
+          title: 'tempat',
+          lat: -7.2820,
+          lng: 112.7950,
+          placeId: 'p-its',
+          likes: 2,
         ),
-        PinLabelRequest(
-          tipAnchor: const Offset(184, 162),
-          pinRect: pRect,
-          color: tomato,
-          label: 'tempat',
+        _spot(
+          id: 's2',
+          title: 'tempat',
+          lat: -7.2821,
+          lng: 112.7951,
+          placeId: 'p-its',
+          likes: 9,
         ),
-      ],
-      obstacles: [pRect, meDotRect],
-    );
+        _spot(
+          id: 's3',
+          title: '  TEMPAT ',
+          lat: -7.2822,
+          lng: 112.7952,
+          likes: 4,
+        ),
+        _spot(
+          id: 's4',
+          title: 'rawon setan',
+          lat: -7.2590,
+          lng: 112.7380,
+          placeId: 'p-rawon',
+        ),
+      ];
 
-    expect(labels.length, 1);
-    expect(labels.single.label, 'Tempat');
-    expect(labels.single.rect.overlaps(pRect), isFalse);
-    expect(labels.single.rect.overlaps(meDotRect), isFalse);
-    // Karena bagian bawah terhalang _MeDot, solver memindahkan ke kanan kepala pin (rata kiri)
-    expect(labels.single.side, PinLabelSide.right);
-    expect(labels.single.textPainter.textAlign, TextAlign.left);
-  });
+      final groups = groupSpotsByPlace(spots);
+      expect(groups.length, 2);
+      expect(groups.first.indices, [0, 1, 2]);
+      expect(groups.first.representative(spots).id, 's2');
+      expect(groups.first.representative(spots, 0).id, 's1');
+
+      const pinTip = Offset(180, 160);
+      final pRect = chibiPinBounds(tipAnchor: pinTip, size: 44);
+      final meDotRect = Rect.fromCircle(
+        center: const Offset(180, 170),
+        radius: 13,
+      );
+
+      final labels = solveCartographicMapLabels(
+        safeBounds: const Rect.fromLTWH(8, 8, 360, 420),
+        requests: [
+          PinLabelRequest(
+            tipAnchor: pinTip,
+            pinRect: pRect,
+            color: tomato,
+            label: 'tempat',
+            active: true,
+          ),
+          PinLabelRequest(
+            tipAnchor: const Offset(184, 162),
+            pinRect: pRect,
+            color: tomato,
+            label: 'tempat',
+          ),
+        ],
+        obstacles: [pRect, meDotRect],
+      );
+
+      expect(labels.length, 1);
+      expect(labels.single.label, 'Tempat');
+      expect(labels.single.rect.overlaps(pRect), isFalse);
+      expect(labels.single.rect.overlaps(meDotRect), isFalse);
+      expect(labels.single.side, PinLabelSide.right);
+      expect(labels.single.textPainter.textAlign, TextAlign.left);
+    },
+  );
 
   test('formatPlaceLabel merapikan huruf kecil tanpa merusak singkatan', () {
     expect(formatPlaceLabel('tempat'), 'Tempat');
@@ -124,44 +123,47 @@ void main() {
     expect(formatPlaceLabel('Kantin ITS'), 'Kantin ITS');
   });
 
-  test('label pin yang berdekatan vertikal (Istanbul & Kairo) tidak menimpa pin', () {
-    const istanbulTip = Offset(180, 140);
-    const kairoTip = Offset(186, 182);
-    final istanbulRect = chibiPinBounds(tipAnchor: istanbulTip, size: 30);
-    final kairoRect = chibiPinBounds(tipAnchor: kairoTip, size: 30);
-    final obstacles = [istanbulRect, kairoRect];
+  test(
+    'label pin yang berdekatan vertikal (Istanbul & Kairo) tidak menimpa pin',
+    () {
+      const istanbulTip = Offset(180, 140);
+      const kairoTip = Offset(186, 182);
+      final istanbulRect = chibiPinBounds(tipAnchor: istanbulTip, size: 30);
+      final kairoRect = chibiPinBounds(tipAnchor: kairoTip, size: 30);
+      final obstacles = [istanbulRect, kairoRect];
 
-    final placed = solvePinLabels(
-      safeBounds: const Rect.fromLTWH(4, 4, 352, 372),
-      requests: [
-        PinLabelRequest(
-          tipAnchor: kairoTip,
-          pinRect: kairoRect,
-          color: grape,
-          label: 'Kairo',
-        ),
-        PinLabelRequest(
-          tipAnchor: istanbulTip,
-          pinRect: istanbulRect,
-          color: yellow,
-          label: 'Istanbul',
-        ),
-      ],
-      pinObstacles: obstacles,
-    );
+      final placed = solvePinLabels(
+        safeBounds: const Rect.fromLTWH(4, 4, 352, 372),
+        requests: [
+          PinLabelRequest(
+            tipAnchor: kairoTip,
+            pinRect: kairoRect,
+            color: grape,
+            label: 'Kairo',
+          ),
+          PinLabelRequest(
+            tipAnchor: istanbulTip,
+            pinRect: istanbulRect,
+            color: yellow,
+            label: 'Istanbul',
+          ),
+        ],
+        pinObstacles: obstacles,
+      );
 
-    expect(placed.length, 2);
-    for (final label in placed) {
-      for (final pin in obstacles) {
-        expect(
-          label.rect.overlaps(pin),
-          isFalse,
-          reason: 'Label ${label.label} tidak boleh menimpa pin mana pun',
-        );
+      expect(placed.length, 2);
+      for (final label in placed) {
+        for (final pin in obstacles) {
+          expect(
+            label.rect.overlaps(pin),
+            isFalse,
+            reason: 'Label ${label.label} tidak boleh menimpa pin mana pun',
+          );
+        }
       }
-    }
-    expect(placed[0].rect.overlaps(placed[1].rect), isFalse);
-  });
+      expect(placed[0].rect.overlaps(placed[1].rect), isFalse);
+    },
+  );
 
   test('putaran penuh globe 360 derajat bebas tumpang tindih label dan pin', () {
     const centerLatRad = -4.5 * math.pi / 180.0;
@@ -257,7 +259,9 @@ void main() {
   Offset mercatorProject(LatLng p, double zoom) {
     final scale = 256.0 * math.pow(2.0, zoom);
     final x = (p.longitude + 180.0) / 360.0 * scale;
-    final sinLat = math.sin(p.latitude * math.pi / 180.0).clamp(-0.9999, 0.9999);
+    final sinLat = math
+        .sin(p.latitude * math.pi / 180.0)
+        .clamp(-0.9999, 0.9999);
     final y =
         (0.5 - math.log((1 + sinLat) / (1 - sinLat)) / (4 * math.pi)) * scale;
     return Offset(x, y);
@@ -272,66 +276,71 @@ void main() {
     return LatLng(lat, lng);
   }
 
-  test('ribuan tempat padat dikelompokkan tanpa saling menimpa di semua zoom', () {
-    final rng = math.Random(42);
-    final spots = <Spot>[
-      for (var i = 0; i < 1200; i++)
-        _spot(
-          id: 's-$i',
-          title: 'Tempat $i',
-          lat: -7.2575 + (rng.nextDouble() - 0.5) * 0.25,
-          lng: 112.7521 + (rng.nextDouble() - 0.5) * 0.25,
-          placeId: 'p-$i',
-        ),
-      // Tempat berbeda namun berjarak hanya beberapa meter
-      for (var i = 1200; i < 1210; i++)
-        _spot(
-          id: 's-$i',
-          title: 'Warung Dekat $i',
-          lat: -7.2600 + (i - 1200) * 0.00012,
-          lng: 112.7400,
-          placeId: 'p-$i',
-        ),
-    ];
+  test(
+    'ribuan tempat padat dikelompokkan tanpa saling menimpa di semua zoom',
+    () {
+      final rng = math.Random(42);
+      final spots = <Spot>[
+        for (var i = 0; i < 1200; i++)
+          _spot(
+            id: 's-$i',
+            title: 'Tempat $i',
+            lat: -7.2575 + (rng.nextDouble() - 0.5) * 0.25,
+            lng: 112.7521 + (rng.nextDouble() - 0.5) * 0.25,
+            placeId: 'p-$i',
+          ),
+        for (var i = 1200; i < 1210; i++)
+          _spot(
+            id: 's-$i',
+            title: 'Warung Dekat $i',
+            lat: -7.2600 + (i - 1200) * 0.00012,
+            lng: 112.7400,
+            placeId: 'p-$i',
+          ),
+      ];
 
-    for (final zoom in [6.0, 11.0, 14.0, 17.0]) {
-      final isBundleZoom = zoom < kMapBundleMaxZoom;
-      final minW = isBundleZoom ? 78.0 : 62.0;
-      final minH = isBundleZoom ? 78.0 : 64.0;
-      final layout = computeMapPinLayout(
-        spots: spots,
-        zoom: zoom,
-        project: (p) => mercatorProject(p, zoom),
-        unproject: (px) => mercatorUnproject(px, zoom),
-        minWidthPx: 62.0,
-        minHeightPx: 64.0,
-      );
+      for (final zoom in [6.0, 11.0, 14.0, 17.0]) {
+        final isBundleZoom = zoom < kMapBundleMaxZoom;
+        final minW = isBundleZoom ? 78.0 : 62.0;
+        final minH = isBundleZoom ? 78.0 : 64.0;
+        final layout = computeMapPinLayout(
+          spots: spots,
+          zoom: zoom,
+          project: (p) => mercatorProject(p, zoom),
+          unproject: (px) => mercatorUnproject(px, zoom),
+          minWidthPx: 62.0,
+          minHeightPx: 64.0,
+        );
 
-      final groupedPlaces = layout.items.fold<int>(
-        0,
-        (sum, item) => sum + item.placeCount,
-      );
-      expect(groupedPlaces, spots.length);
-      expect(layout.items.length, lessThan(spots.length));
-      if (!isBundleZoom) {
-        expect(layout.items.every((item) => !item.isBundle), isTrue);
-      }
+        final groupedPlaces = layout.items.fold<int>(
+          0,
+          (sum, item) => sum + item.placeCount,
+        );
+        expect(groupedPlaces, spots.length);
+        expect(layout.items.length, lessThan(spots.length));
+        if (!isBundleZoom) {
+          expect(layout.items.every((item) => !item.isBundle), isTrue);
+        }
 
-      for (var a = 0; a < layout.items.length; a++) {
-        final pa = mercatorProject(layout.items[a].anchor, zoom);
-        for (var b = a + 1; b < layout.items.length; b++) {
-          final pb = mercatorProject(layout.items[b].anchor, zoom);
-          final overlaps =
-              (pa.dx - pb.dx).abs() < minW && (pa.dy - pb.dy).abs() < minH;
-          expect(overlaps, isFalse, reason: 'Overlap di zoom $zoom: $a vs $b');
+        for (var a = 0; a < layout.items.length; a++) {
+          final pa = mercatorProject(layout.items[a].anchor, zoom);
+          for (var b = a + 1; b < layout.items.length; b++) {
+            final pb = mercatorProject(layout.items[b].anchor, zoom);
+            final overlaps =
+                (pa.dx - pb.dx).abs() < minW && (pa.dy - pb.dy).abs() < minH;
+            expect(
+              overlaps,
+              isFalse,
+              reason: 'Overlap di zoom $zoom: $a vs $b',
+            );
+          }
         }
       }
-    }
-  });
+    },
+  );
 
   test('bundle kecamatan aktif saat zoom out dan hilang saat zoom in', () {
     final spots = [
-      // Kecamatan A (Surabaya pusat/Genteng) - 2 tempat
       _spot(
         id: 'a1',
         title: 'Rawon A',
@@ -346,7 +355,6 @@ void main() {
         lng: 112.7471,
         placeId: 'pa2',
       ),
-      // Kecamatan B (~6 km di timur / Sukolilo) - 2 tempat
       _spot(
         id: 'b1',
         title: 'Kopi B',
@@ -363,7 +371,6 @@ void main() {
       ),
     ];
 
-    // Zoom out (< 13.0): terbentuk 2 bundle kecamatan (masing-masing 2 tempat).
     final zoomedOut = computeMapPinLayout(
       spots: spots,
       zoom: 11.5,
@@ -371,9 +378,11 @@ void main() {
       unproject: (px) => mercatorUnproject(px, 11.5),
     );
     expect(zoomedOut.items.length, 2);
-    expect(zoomedOut.items.every((e) => e.isBundle && e.placeCount == 2), isTrue);
+    expect(
+      zoomedOut.items.every((e) => e.isBundle && e.placeCount == 2),
+      isTrue,
+    );
 
-    // Zoom in (>= 13.0): tidak lagi bundle, menampilkan 4 lokasi masing-masing.
     final zoomedIn = computeMapPinLayout(
       spots: spots,
       zoom: 14.5,
@@ -426,7 +435,11 @@ void main() {
           final pb = mercatorProject(expanded.items[b].anchor, zoom);
           final overlaps =
               (pa.dx - pb.dx).abs() < 62 && (pa.dy - pb.dy).abs() < 64;
-          expect(overlaps, isFalse, reason: 'Spider overlap ($count): $a vs $b');
+          expect(
+            overlaps,
+            isFalse,
+            reason: 'Spider overlap ($count): $a vs $b',
+          );
         }
       }
     }
@@ -504,7 +517,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('5'), findsOneWidget);
-    // Saat berdekatan di mode lokasi, tetap menampilkan 1 ikon lokasi utama + badge '5'.
     expect(find.text('Spot 0'), findsOneWidget);
     expect(find.text('Spot 4'), findsNothing);
 
@@ -521,68 +533,70 @@ void main() {
     map.dispose();
   });
 
-  testWidgets('bundle kecamatan beranimasi di zoom out dan terbuka saat diketuk', (
-    tester,
-  ) async {
-    final spots = [
-      _spot(
-        id: 'b-1',
-        title: 'Warung 1',
-        lat: -7.2600,
-        lng: 112.7400,
-        placeId: 'bp-1',
-      ),
-      _spot(
-        id: 'b-2',
-        title: 'Warung 2',
-        lat: -7.2660,
-        lng: 112.7460,
-        placeId: 'bp-2',
-      ),
-    ];
-    final map = MapController();
+  testWidgets(
+    'bundle kecamatan beranimasi di zoom out dan terbuka saat diketuk',
+    (tester) async {
+      final spots = [
+        _spot(
+          id: 'b-1',
+          title: 'Warung 1',
+          lat: -7.2600,
+          lng: 112.7400,
+          placeId: 'bp-1',
+        ),
+        _spot(
+          id: 'b-2',
+          title: 'Warung 2',
+          lat: -7.2660,
+          lng: 112.7460,
+          placeId: 'bp-2',
+        ),
+      ];
+      final map = MapController();
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: spotsTheme(),
-        home: Scaffold(
-          body: FlutterMap(
-            mapController: map,
-            options: const MapOptions(
-              initialCenter: LatLng(-7.2630, 112.7430),
-              initialZoom: 11.5,
-            ),
-            children: [
-              SpotsClusterPinsLayer(
-                spots: spots,
-                mapController: map,
-                onSelectGroup: (_, _) {},
-                singleBuilder: (_, _, s, _) => Text(s.title),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: spotsTheme(),
+          home: Scaffold(
+            body: FlutterMap(
+              mapController: map,
+              options: const MapOptions(
+                initialCenter: LatLng(-7.2630, 112.7430),
+                initialZoom: 11.5,
               ),
-            ],
+              children: [
+                SpotsClusterPinsLayer(
+                  spots: spots,
+                  mapController: map,
+                  onSelectGroup: (_, _) {},
+                  singleBuilder: (_, _, s, _) => Text(s.title),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    // Verifikasi widget animasi bundle berjalan mulus tanpa error.
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 500));
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('2'), findsOneWidget);
-    expect(find.text('area'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('area'), findsOneWidget);
 
-    await tester.tap(find.text('2'));
-    await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('2'));
+      await tester.pump(const Duration(milliseconds: 400));
 
-    expect(map.camera.zoom, greaterThanOrEqualTo(kMapBundleMaxZoom));
-    expect(find.text('area'), findsNothing);
-    expect(find.text('Warung 1'), findsOneWidget);
-    expect(find.text('Warung 2'), findsOneWidget);
+      expect(map.camera.zoom, greaterThanOrEqualTo(kMapBundleMaxZoom));
+      expect(find.text('area'), findsNothing);
+      expect(find.text('Warung 1'), findsOneWidget);
+      expect(find.text('Warung 2'), findsOneWidget);
 
-    map.dispose();
-  });
+      map.dispose();
+    },
+  );
 
-  testWidgets('peta utama tidak memaksa memilih lokasi di awal', (tester) async {
+  testWidgets('peta utama tidak memaksa memilih lokasi di awal', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({'onboarded': true});
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -613,7 +627,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
 
-    // Sebelum user mengetuk pin apa pun, tidak ada kartu spot yang dipaksa terbuka.
     expect(find.bySemanticsLabel('Lokasiku'), findsOneWidget);
     expect(find.bySemanticsLabel('Tutup pilihan spot'), findsNothing);
     expect(find.text('Rute'), findsNothing);

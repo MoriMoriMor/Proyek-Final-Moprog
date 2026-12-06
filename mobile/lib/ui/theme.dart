@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'mascots.dart';
 import 'spot_icons.dart';
 
-// Warna inti Spots. Biru, coral, dan kuning diambil dari logo.
 const ink = Color(0xFF192553);
 const blue = Color(0xFF4056BD);
 const piko = Color(0xFF4068EC);
@@ -18,7 +17,6 @@ const caramel = Color(0xFFF2A23A);
 const grape = Color(0xFF8B6CF3);
 const danger = Color(0xFFD9475E);
 
-/// Warna tepi bawah untuk tombol "chunky".
 Color edgeOf(Color color) => Color.lerp(color, ink, .28)!;
 
 const lime = Color(0xFF8FD43A);
@@ -57,14 +55,12 @@ const darkSurface2 = Color(0xFF212E52);
 const darkInk = Color(0xFFF4F7FF);
 const darkMuted = Color(0xFFB4C2E2);
 
-/// Token radius berdasarkan peran komponen untuk konsistensi art direction & sudut konsentris.
 const radiusCard = 24.0;
 const radiusSheet = 28.0;
 const radiusControl = 14.0;
 const radiusBadge = 8.0;
 const radiusPill = 999.0;
 
-/// Menghitung radius dalam yang konsentris dengan radius luar dan padding wadahnya.
 double innerRadius(double outer, double padding) =>
     (outer - padding).clamp(radiusBadge, outer);
 
@@ -73,12 +69,10 @@ bool isDark(BuildContext context) =>
 
 Color bgOf(BuildContext context) => isDark(context) ? darkBg : pale;
 Color cardOf(BuildContext context) => isDark(context) ? darkCard : Colors.white;
-Color surface2Of(BuildContext context) =>
-    isDark(context) ? darkSurface2 : pale;
+Color surface2Of(BuildContext context) => isDark(context) ? darkSurface2 : pale;
 Color inkOf(BuildContext context) => isDark(context) ? darkInk : ink;
 Color mutedOf(BuildContext context) => isDark(context) ? darkMuted : muted;
-Color lineOf(BuildContext context) =>
-    isDark(context) ? darkGlassBorder : line;
+Color lineOf(BuildContext context) => isDark(context) ? darkGlassBorder : line;
 const surfaceShadow = [
   BoxShadow(color: Color(0x10192553), blurRadius: 28, offset: Offset(0, 10)),
   BoxShadow(color: Color(0x06192553), blurRadius: 6, offset: Offset(0, 2)),
@@ -107,7 +101,6 @@ class SpotCategory {
   final Glyph glyph;
   final MascotKind mascot;
 
-  /// Contoh tempat, supaya orang tidak ragu memilih kategori.
   final String hint;
 }
 
@@ -119,8 +112,6 @@ const allCategory = SpotCategory(
   MascotKind.piko,
 );
 
-/// Tujuh kategori besar. Kunci `kafe` dan `destinasi` dipertahankan
-/// supaya data lama tetap cocok; labelnya yang berubah.
 const spotCategories = [
   SpotCategory(
     'kuliner',
@@ -307,10 +298,7 @@ ThemeData spotsDarkTheme() {
     ),
   );
   return base.copyWith(
-    textTheme: base.textTheme.apply(
-      bodyColor: darkInk,
-      displayColor: darkInk,
-    ),
+    textTheme: base.textTheme.apply(bodyColor: darkInk, displayColor: darkInk),
     iconTheme: const IconThemeData(color: darkInk),
     dividerTheme: const DividerThemeData(color: darkGlassBorder, thickness: 1),
     listTileTheme: const ListTileThemeData(
@@ -410,7 +398,10 @@ ThemeData spotsDarkTheme() {
       filled: true,
       fillColor: darkSurface2,
       hintStyle: const TextStyle(color: darkMuted, fontWeight: FontWeight.w600),
-      labelStyle: const TextStyle(color: darkMuted, fontWeight: FontWeight.w700),
+      labelStyle: const TextStyle(
+        color: darkMuted,
+        fontWeight: FontWeight.w700,
+      ),
       floatingLabelStyle: const TextStyle(
         color: sky,
         fontWeight: FontWeight.w800,

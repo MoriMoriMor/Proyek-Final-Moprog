@@ -56,7 +56,6 @@
       var error = hash.get('error') || query.get('error');
       var description = hash.get('error_description') || query.get('error_description');
 
-      // Token di URL tidak dibutuhkan halaman ini. Hapus supaya tidak ikut tersalin.
       if (location.hash || location.search) {
         history.replaceState(null, '', location.pathname);
       }

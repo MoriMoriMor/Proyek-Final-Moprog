@@ -1,5 +1,3 @@
-// Audit ukuran: render setiap layar di berbagai ukuran perangkat dan
-// pastikan tidak ada overflow (garis kuning-hitam).
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -157,8 +155,7 @@ void main() {
     File('build/layout_audit.txt')
       ..createSync(recursive: true)
       ..writeAsStringSync(out.join('\n'));
-    // ignore: avoid_print
-    print('OVERFLOW: ${out.length}\n${out.join('\n')}');
+    stdout.writeln('OVERFLOW: ${out.length}\n${out.join('\n')}');
     expect(problems, isEmpty, reason: 'Masih ada tampilan yang terpotong.');
   });
 

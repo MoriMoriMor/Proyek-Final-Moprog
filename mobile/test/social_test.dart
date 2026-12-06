@@ -70,7 +70,6 @@ void main() {
     expect((await repo.myProfile())?.username, 'arga.sby');
     await repo.signOut();
 
-    // Email sama (termasuk beda huruf kapital) harus ditolak
     await expectLater(
       repo.signUp(
         'Arga Kedua',
@@ -81,7 +80,6 @@ void main() {
       throwsStateError,
     );
 
-    // Username sama (termasuk beda huruf kapital) harus ditolak
     await expectLater(
       repo.signUp(
         'Arga Ketiga',
@@ -92,7 +90,6 @@ void main() {
       throwsStateError,
     );
 
-    // Username otomatis untuk nama kembar tidak boleh bentrok
     await repo.signUp('Budi', 'budi1@spots.id', 'rahasia123');
     final u1 = (await repo.myProfile())!.username;
     await repo.signOut();

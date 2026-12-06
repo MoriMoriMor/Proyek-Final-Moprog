@@ -1,10 +1,3 @@
-// Isi Spots dengan 10 spot asli di Surabaya, diunggah oleh 6 akun warga.
-//
-//   dart run tools/seed_surabaya.dart
-//
-// Menulis supabase/seed/surabaya.sql. Saat dijalankan di Supabase SQL Editor,
-// SQL itu mengambil foto utama artikel Wikipedia tiap tempat. Aman diulang.
-// Aman diulang. Akun-akun ini tidak bisa dipakai login (tanpa password).
 import 'dart:convert';
 import 'dart:io';
 
@@ -36,7 +29,6 @@ const people = [
   Person(6, 'fajarngopi', 'Fajar', 'nongkrong itu ibadah', 120),
 ];
 
-// [pemilik, hari lalu] untuk tiap spot sesuai urutan di bawah.
 const owners = [
   [1, 2],
   [1, 9],
@@ -50,8 +42,6 @@ const owners = [
   [3, 18],
 ];
 
-/// Orang lain yang juga mendokumentasikan tempat tertentu:
-/// indeks tempat → [(orang, cerita, hari lalu)].
 const extras = <int, List<(int, String, int)>>{
   0: [
     (4, 'Habis lari pagi langsung ke sini. Kuahnya bikin melek.', 5),
@@ -185,7 +175,6 @@ const places = [
 
 String sql(String v) => "'${v.replaceAll("'", "''")}'";
 
-// Foto diambil dari foto utama artikel Wikipedia saat SQL dijalankan.
 const wikiImg = r'''
 create extension if not exists http with schema extensions;
 create or replace function pg_temp.wiki_img(titles text[]) returns text
@@ -215,7 +204,6 @@ end $f$;
 
 final client = HttpClient()..userAgent = 'spots-seed/1.0 (student project)';
 
-/// Foto utama artikel Wikipedia, dicari dari komputer ini.
 Future<String?> wikiPhoto(List<String> titles) async {
   for (final t in titles) {
     final lang = t.split(':').first;
@@ -297,7 +285,6 @@ Future<void> main() async {
       )
       ..writeln('  returning id into pid;')
       ..writeln('  posts := posts || pid;');
-    // Dokumentasi tambahan dari orang lain di tempat yang sama.
     for (final (j, extra)
         in (extras[n] ?? const <(int, String, int)>[]).indexed) {
       final who = people[extra.$1 - 1];
@@ -318,7 +305,6 @@ Future<void> main() async {
         );
       }
     }
-    // Reaksi dari akun lain supaya terlihat hidup.
     for (final fan in people) {
       if (fan == owner) continue;
       final k = (fan.n * 7 + n * 3) % 10;

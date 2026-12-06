@@ -9,7 +9,6 @@ import 'piko.dart';
 import 'spot_icons.dart';
 import 'theme.dart';
 
-/// Permukaan kartu dan bilah apung dengan latar solid yang bersih.
 class FrostedSurface extends StatelessWidget {
   const FrostedSurface({
     super.key,
@@ -61,7 +60,6 @@ class FrostedSurface extends StatelessWidget {
   }
 }
 
-/// Animasi pemuatan bersih hanya dengan tulisan "spots." dan garis progres halus.
 class SpotsLogoLoader extends StatefulWidget {
   const SpotsLogoLoader({super.key, this.compact = false});
   final bool compact;
@@ -114,13 +112,14 @@ class _SpotsLogoLoaderState extends State<SpotsLogoLoader>
                   children: [
                     Text(
                       'spots',
-                      style: display(fontSize, color: inkOf(context), height: 1),
+                      style: display(
+                        fontSize,
+                        color: inkOf(context),
+                        height: 1,
+                      ),
                     ),
                     Padding(
-                      padding: EdgeInsets.only(
-                        left: 3,
-                        bottom: fontSize * .18,
-                      ),
+                      padding: EdgeInsets.only(left: 3, bottom: fontSize * .18),
                       child: Transform.scale(
                         scale: dotScale,
                         child: Container(
@@ -162,7 +161,6 @@ class _SpotsLogoLoaderState extends State<SpotsLogoLoader>
   }
 }
 
-/// Label kategori berbentuk stiker kaca buram yang rapi di atas foto.
 class CategorySticker extends StatelessWidget {
   const CategorySticker(this.category, {super.key, this.tilt = -.02});
   final SpotCategory category;
@@ -200,7 +198,6 @@ class CategorySticker extends StatelessWidget {
   );
 }
 
-/// Pilihan kategori yang bisa digulir ke samping.
 class CategoryRow extends StatelessWidget {
   const CategoryRow({
     super.key,
@@ -315,7 +312,6 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
-/// Petunjuk singkat isi kategori yang sedang dipilih.
 class CategoryHint extends StatelessWidget {
   const CategoryHint(this.category, {super.key});
   final String? category;
@@ -342,10 +338,8 @@ class CategoryHint extends StatelessWidget {
   }
 }
 
-/// Gambar yang hanya ada di memori (dipakai mode demo), dengan kunci `mem:...`.
 final memoryImages = <String, Uint8List>{};
 
-/// Ukuran foto tetap selama dimuat, dengan resolusi sesuai layar.
 class SpotImage extends StatelessWidget {
   const SpotImage({
     super.key,
@@ -411,7 +405,6 @@ class VideoUnavailable extends StatelessWidget {
   );
 }
 
-/// Latar berwarna yang dicat terpisah dari konten.
 class SpotsBackdrop extends StatelessWidget {
   const SpotsBackdrop({super.key, required this.child, this.market = false});
   final Widget child;
@@ -466,10 +459,8 @@ class Avatar extends StatelessWidget {
   final String name;
   final double size;
 
-  /// Alamat foto profil. Kosong berarti tampil huruf awal nama.
   final String? url;
 
-  /// Cincin warna-warni seperti profil Spots.
   final bool ring;
 
   static const _tones = [piko, coral, mint, caramel, grape, tomato];
@@ -528,7 +519,13 @@ class Avatar extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(size * .44),
         gradient: const SweepGradient(
-          colors: [Color(0xFF5B9BFF), piko, coral, Color(0xFF7CC4FF), Color(0xFF5B9BFF)],
+          colors: [
+            Color(0xFF5B9BFF),
+            piko,
+            coral,
+            Color(0xFF7CC4FF),
+            Color(0xFF5B9BFF),
+          ],
         ),
       ),
       child: tile,
@@ -536,7 +533,6 @@ class Avatar extends StatelessWidget {
   }
 }
 
-/// Tombol bulat dengan latar solid di atas foto atau peta.
 class GlassButton extends StatelessWidget {
   const GlassButton({
     super.key,
@@ -601,7 +597,6 @@ class Pill extends StatelessWidget {
   );
 }
 
-/// Kotak pesan singkat untuk galat.
 class Notice extends StatelessWidget {
   const Notice(this.text, {super.key, this.onRetry});
   final String text;
@@ -651,7 +646,6 @@ class Notice extends StatelessWidget {
   }
 }
 
-/// Keadaan kosong: Piko, satu kalimat, satu tombol.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -723,10 +717,6 @@ void message(BuildContext context, String value) =>
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(value)));
 
-/// Pemuat adaptif bertahap:
-/// - `< 1 dtk`: tampilkan skeleton/lazy placeholder saja (tanpa animasi SpotsLogoLoader)
-/// - `1-3 dtk`: tampilkan animasi `SpotsLogoLoader`
-/// - `>= 4 dtk`: tambahkan progress bar dan teks pengisi bergantian agar user merasa proses tetap berjalan
 class SpotsAdaptiveLoader extends StatefulWidget {
   const SpotsAdaptiveLoader({
     super.key,
@@ -756,7 +746,7 @@ class _SpotsAdaptiveLoaderState extends State<SpotsAdaptiveLoader> {
   Timer? _stage1;
   Timer? _stage2;
   Timer? _rotate;
-  int _phase = 0; // 0: <1s lazy skeleton, 1: 1-3s logo, 2: >=4s logo + filler text
+  int _phase = 0;
   int _msgIndex = 0;
 
   @override
@@ -842,7 +832,10 @@ class _SpotsAdaptiveLoaderState extends State<SpotsAdaptiveLoader> {
                   _messages[_msgIndex],
                   key: ValueKey(_msgIndex),
                   textAlign: TextAlign.center,
-                  style: small.copyWith(fontSize: 12.5, color: mutedOf(context)),
+                  style: small.copyWith(
+                    fontSize: 12.5,
+                    color: mutedOf(context),
+                  ),
                 ),
               ),
             ],
@@ -853,9 +846,6 @@ class _SpotsAdaptiveLoaderState extends State<SpotsAdaptiveLoader> {
   }
 }
 
-/// Navigasi tipe spot Beranda:
-/// mulai dengan seluruh ikon terlihat sekaligus; jika satu ikon ditekan,
-/// hanya ikon itu yang melebar menampilkan teks deskripsi sementara yang lain mengecil.
 class ExpandableCategoryBar extends StatelessWidget {
   const ExpandableCategoryBar({
     super.key,
@@ -998,8 +988,6 @@ class _ExpandableTypeChip extends StatelessWidget {
   }
 }
 
-/// Membungkus layar scroll agar bar kontrol atas otomatis tersembunyi saat
-/// scroll ke bawah, dan langsung muncul kembali begitu user scroll sedikit ke atas.
 class ScrollRevealShell extends StatefulWidget {
   const ScrollRevealShell({
     super.key,
@@ -1109,9 +1097,7 @@ class _ScrollRevealShellState extends State<ScrollRevealShell>
             },
             child: Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: widget.maxWidth,
-                ),
+                constraints: BoxConstraints(maxWidth: widget.maxWidth),
                 child: FrostedSurface(
                   radius: 22,
                   sigma: 18,
@@ -1137,8 +1123,6 @@ class _ScrollRevealShellState extends State<ScrollRevealShell>
   }
 }
 
-/// Wadah ikon konsentris: sudut dalam selalu `outerRadius - padding`
-/// agar lengkungan ikon dan pembungkusnya sejalan secara optik.
 class ConcentricIcon extends StatelessWidget {
   const ConcentricIcon({
     super.key,
@@ -1191,8 +1175,6 @@ class SpotsSegment<T> {
   final Glyph? glyph;
 }
 
-/// Kontrol bersegmen tunggal dengan indikator geser untuk mengganti mode/filter
-/// tanpa memecah tampilan menjadi deretan banyak pill.
 class SpotsSegmentedControl<T> extends StatelessWidget {
   const SpotsSegmentedControl({
     super.key,
@@ -1276,9 +1258,7 @@ class SpotsSegmentedControl<T> extends StatelessWidget {
                         },
                         child: Center(
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -1340,7 +1320,6 @@ class SpotsOverflowItem<T> {
   final bool destructive;
 }
 
-/// Tombol menu luapan (`...`) untuk aksi sekunder/jarang dipakai.
 class SpotsOverflowMenu<T> extends StatelessWidget {
   const SpotsOverflowMenu({
     super.key,
@@ -1400,12 +1379,7 @@ class SpotsOverflowMenu<T> extends StatelessWidget {
         border: Border.all(color: lineOf(context)),
       ),
       alignment: Alignment.center,
-      child: SpotIcon(
-        Glyph.more,
-        size: 18,
-        color: inkOf(context),
-        tint: false,
-      ),
+      child: SpotIcon(Glyph.more, size: 18, color: inkOf(context), tint: false),
     ),
   );
 }

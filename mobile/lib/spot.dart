@@ -48,16 +48,11 @@ class Spot {
   final String? authorAvatar;
   final DateTime? createdAt;
 
-  /// Tempat yang dipilih pengunggah. Beberapa spot bisa berbagi satu tempat.
   final String? placeId;
 
-  /// Seberapa ramai spot ini: like paling berbobot, lalu simpan, komentar,
-  /// dan rating.
   double get engagement =>
       likes * 3 + saves * 2 + comments * 2 + (rating ?? 0) * 2;
 
-  /// Skor viral: keramaian dibagi umur postingan (sama seperti di database),
-  /// supaya spot lama tidak menempati puncak selamanya.
   double viralScore([DateTime? now]) {
     final created = createdAt;
     final days = created == null
@@ -130,7 +125,6 @@ class Spot {
   );
 }
 
-/// Tempat terdaftar yang bisa dipilih saat membuat spot.
 class Place {
   const Place({
     required this.id,
@@ -266,7 +260,6 @@ class ProfileStats {
   }
 }
 
-/// Username: huruf kecil, angka, titik, atau garis bawah; 3 sampai 20 karakter.
 final usernamePattern = RegExp(r'^[a-z0-9_.]{3,20}$');
 final mentionPattern = RegExp(r'@([a-z0-9_.]{3,20})');
 

@@ -11,21 +11,32 @@ import 'spot_icons.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Warna latar kanvas peta sebelum ubin selesai dimuat agar menyatu dengan
-/// palet langit pastel Spots.
 const spotsMapCanvasColor = Color(0xFFEAF2FC);
 
-/// Lapisan ubin peta artistik bergaya ilustrasi pastel Spots: laut biru langit,
-/// taman hijau mint lembut, jalan krem-aprikot hangat, tanpa kerumunan atap
-/// bangunan abu-abu atau garis batas ungu putus-putus.
 class SpotsMapTileLayer extends StatelessWidget {
   const SpotsMapTileLayer({super.key});
 
   static const ColorFilter _spotsPastelMatrix = ColorFilter.matrix(<double>[
-    1.2582, -0.9003, 0.6692, 0, 0.81,
-    0.3803, 0.4341, 0.0864, 0, 35.45,
-    -0.1974, 0.1378, 0.8824, 0, 54.31,
-    0, 0, 0, 1, 0,
+    1.2582,
+    -0.9003,
+    0.6692,
+    0,
+    0.81,
+    0.3803,
+    0.4341,
+    0.0864,
+    0,
+    35.45,
+    -0.1974,
+    0.1378,
+    0.8824,
+    0,
+    54.31,
+    0,
+    0,
+    0,
+    1,
+    0,
   ]);
 
   @override
@@ -40,11 +51,8 @@ class SpotsMapTileLayer extends StatelessWidget {
   );
 }
 
-/// Posisi relatif label terhadap badan pin agar perataan teks mengikuti kaidah
-/// kartografi (rata tengah di atas/bawah, rata kiri di kanan, rata kanan di kiri).
 enum PinLabelSide { below, above, right, left }
 
-/// Permintaan penempatan label nama lokasi untuk satu pin.
 class PinLabelRequest {
   const PinLabelRequest({
     required this.tipAnchor,
@@ -63,8 +71,6 @@ class PinLabelRequest {
   final bool active;
 }
 
-/// Hasil penempatan label pin yang sudah dijamin bebas tabrakan dengan semua
-/// pin maupun label lain.
 class PlacedPinLabel {
   const PlacedPinLabel({
     required this.rect,
@@ -93,8 +99,6 @@ class PlacedPinLabel {
   final double dotSize, padH, gap;
 }
 
-/// Kelompok beberapa postingan `Spot` yang mengacu pada satu tempat yang sama
-/// di peta supaya tidak muncul pin atau label ganda.
 class MapPlaceGroup {
   MapPlaceGroup({required this.indices});
 
@@ -118,22 +122,16 @@ class MapPlaceGroup {
   }
 }
 
-/// Normalisasi nama tempat untuk pencocokan duplikat.
 String normalizePlaceKey(String raw) =>
     raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
-/// Rapikan kapitalisasi nama tempat untuk label peta: bila pengguna mengetik
-/// huruf kecil semua (mis. "tempat" atau "warkop pojok"), ubah ke Title Case
-/// ("Tempat", "Warkop Pojok"), namun tetap pertahankan singkatan seperti "ITS".
 String formatPlaceLabel(String raw) {
   final clean = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
   if (clean.isEmpty) return '';
   if (clean != clean.toLowerCase()) return clean;
   return clean
       .split(' ')
-      .map(
-        (w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}',
-      )
+      .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
       .join(' ');
 }
 
@@ -144,9 +142,6 @@ double _approxMeters(double lat1, double lng1, double lat2, double lng2) {
   return math.sqrt(dx * dx + dy * dy);
 }
 
-/// Gabungkan postingan yang mengacu pada satu tempat yang sama (`placeId` sama,
-/// nama tempat sama dalam radius 250 m, atau titik koordinat identik <= 12 m)
-/// menjadi satu entri peta agar hanya ada 1 pin dan 1 label per tempat.
 List<MapPlaceGroup> groupSpotsByPlace(List<Spot> spots) {
   if (spots.isEmpty) return const [];
   final groups = <MapPlaceGroup>[];
@@ -186,7 +181,6 @@ List<MapPlaceGroup> groupSpotsByPlace(List<Spot> spots) {
   return groups;
 }
 
-/// Hitung kotak pembatas layar dari sebuah pin chibi berdasar titik ujung bawah.
 Rect chibiPinBounds({
   required Offset tipAnchor,
   required double size,
@@ -203,8 +197,6 @@ Rect chibiPinBounds({
   );
 }
 
-/// Tempatkan label kapsul (untuk ilustrasi globe 3D) di sekitar pin dengan
-/// jaminan tidak pernah menimpa badan pin mana pun ataupun label lain.
 List<PlacedPinLabel> solvePinLabels({
   required Rect safeBounds,
   required List<PinLabelRequest> requests,
@@ -351,10 +343,6 @@ List<PlacedPinLabel> solvePinLabels({
   return placed;
 }
 
-/// Tempatkan label peta bergaya kartografi standar desainer (Apple Maps /
-/// Google Maps): tipografi bersih ber-halo putih tanpa kotak pil tebal ataupun
-/// titik duplikat, maksimal 2 baris, perataan teks mengikuti sisi pin, dan
-/// hanya 1 label untuk setiap tempat.
 List<PlacedPinLabel> solveCartographicMapLabels({
   required Rect safeBounds,
   required List<PinLabelRequest> requests,
@@ -369,17 +357,14 @@ List<PlacedPinLabel> solveCartographicMapLabels({
   final placedRects = <Rect>[];
   final seenKeys = <(String key, Offset tip)>[];
 
-  TextPainter buildPainter(
-    String text,
-    TextAlign align,
-    TextStyle style,
-  ) => TextPainter(
-    text: TextSpan(text: text, style: style),
-    textAlign: align,
-    textDirection: TextDirection.ltr,
-    maxLines: 2,
-    ellipsis: '…',
-  )..layout(maxWidth: maxTextWidth);
+  TextPainter buildPainter(String text, TextAlign align, TextStyle style) =>
+      TextPainter(
+        text: TextSpan(text: text, style: style),
+        textAlign: align,
+        textDirection: TextDirection.ltr,
+        maxLines: 2,
+        ellipsis: '…',
+      )..layout(maxWidth: maxTextWidth);
 
   for (final req in requests) {
     final text = formatPlaceLabel(req.label);
@@ -394,10 +379,11 @@ List<PlacedPinLabel> solveCartographicMapLabels({
 
     final fSize = req.active ? 13.0 : 12.0;
     final weight = req.active ? FontWeight.w900 : FontWeight.w800;
-    final fillColor = (req.active
-            ? Color.lerp(req.color, ink, .64)!
-            : Color.lerp(req.color, ink, .72)!)
-        .withValues(alpha: req.alpha);
+    final fillColor =
+        (req.active
+                ? Color.lerp(req.color, ink, .64)!
+                : Color.lerp(req.color, ink, .72)!)
+            .withValues(alpha: req.alpha);
 
     final baseStyle = TextStyle(
       fontFamily: fontBody,
@@ -417,10 +403,11 @@ List<PlacedPinLabel> solveCartographicMapLabels({
     final cx = req.tipAnchor.dx;
     final headCy = pRect.top + pRect.height * .42;
 
-    // Standar kartografi peta: utamakan tepat di bawah ujung pin (rata tengah)
-    // atau di kanan/kiri kepala pin (rata kiri/kanan), lalu di atas kepala pin.
     final candidates = <(PinLabelSide, Rect)>[
-      (PinLabelSide.below, Rect.fromLTWH(cx - w * .5, pRect.bottom + 3.0, w, h)),
+      (
+        PinLabelSide.below,
+        Rect.fromLTWH(cx - w * .5, pRect.bottom + 3.0, w, h),
+      ),
       (
         PinLabelSide.right,
         Rect.fromLTWH(pRect.right + 5.0, headCy - h * .5, w, h),
@@ -444,10 +431,14 @@ List<PlacedPinLabel> solveCartographicMapLabels({
           rect.bottom > safeBounds.bottom) {
         continue;
       }
-      if (obstacles.any((obs) => obs.overlaps(rect.inflate(obstacleClearance)))) {
+      if (obstacles.any(
+        (obs) => obs.overlaps(rect.inflate(obstacleClearance)),
+      )) {
         continue;
       }
-      if (placedRects.any((other) => other.overlaps(rect.inflate(labelClearance)))) {
+      if (placedRects.any(
+        (other) => other.overlaps(rect.inflate(labelClearance)),
+      )) {
         continue;
       }
       chosen = cand;
@@ -519,7 +510,6 @@ List<PlacedPinLabel> solveCartographicMapLabels({
   return placed;
 }
 
-/// Gambar kapsul label putih bersih untuk ilustrasi globe 3D.
 void paintPlacedPinLabels(Canvas canvas, List<PlacedPinLabel> labels) {
   for (final item in labels) {
     final rect = item.rect;
@@ -558,7 +548,6 @@ void paintPlacedPinLabels(Canvas canvas, List<PlacedPinLabel> labels) {
   }
 }
 
-/// Gambar label kartografi ber-halo putih tajam untuk peta jalan OpenStreetMap.
 void paintCartographicMapLabels(Canvas canvas, List<PlacedPinLabel> labels) {
   for (final item in labels) {
     final offset = Offset(
@@ -571,8 +560,6 @@ void paintCartographicMapLabels(Canvas canvas, List<PlacedPinLabel> labels) {
   }
 }
 
-/// Gambar pin tetesan air 3D bergaya chibi Spots (dipakai bersama oleh globe
-/// 3D dan seluruh peta OpenStreetMap asli).
 void paintChibiPin({
   required Canvas canvas,
   required Offset anchor,
@@ -593,7 +580,6 @@ void paintChibiPin({
   canvas.translate(anchor.dx, anchor.dy);
   canvas.scale(sx, sy);
 
-  // Cincin pendar lembut saat pin sedang dipilih di peta
   if (active) {
     canvas.drawCircle(
       Offset(0, cy),
@@ -602,7 +588,6 @@ void paintChibiPin({
     );
   }
 
-  // Bayangan kontak di titik lokasi
   canvas.drawOval(
     Rect.fromCenter(
       center: const Offset(0, -1.0),
@@ -615,16 +600,10 @@ void paintChibiPin({
   final pin = Path()
     ..moveTo(0, -1.5)
     ..quadraticBezierTo(-r * .92, cy + r * .52, -r, cy)
-    ..arcToPoint(
-      Offset(r, cy),
-      radius: Radius.circular(r),
-      largeArc: true,
-    )
+    ..arcToPoint(Offset(r, cy), radius: Radius.circular(r), largeArc: true)
     ..quadraticBezierTo(r * .92, cy + r * .52, 0, -1.5)
     ..close();
 
-  // Bayangan lembut di belakang badan pin supaya garis tepi putih tetap tegas
-  // di atas ubin jalan peta yang berwarna terang.
   if (withMapShadow) {
     canvas.drawPath(
       pin.shift(const Offset(0, 2.2)),
@@ -663,7 +642,6 @@ void paintChibiPin({
       ..color = Colors.white.withValues(alpha: .96 * alpha),
   );
 
-  // Kilau kapsul kecil di kiri atas kepala pin
   canvas.save();
   canvas.translate(-r * .36, cy - r * .36);
   canvas.rotate(-.48);
@@ -673,13 +651,11 @@ void paintChibiPin({
   );
   canvas.restore();
 
-  // Simbol kategori putih di tengah kepala pin
   paintCategoryPinSymbol(canvas, Offset(0, cy), r * .48, categoryKey, alpha);
 
   canvas.restore();
 }
 
-/// Simbol kategori sederhana berwarna putih di bagian tengah kepala pin chibi.
 void paintCategoryPinSymbol(
   Canvas canvas,
   Offset c,
@@ -818,9 +794,6 @@ void paintCategoryPinSymbol(
   }
 }
 
-/// Widget pin peta 3D chibi Spots untuk dipakai pada `Marker` `FlutterMap`
-/// dengan `alignment: Alignment.topCenter` (ujung lancip berada tepat di bawah
-/// tengah kotak widget).
 class SpotsMapPin extends StatelessWidget {
   const SpotsMapPin({
     super.key,
@@ -835,10 +808,8 @@ class SpotsMapPin extends StatelessWidget {
   final double size;
   final bool active;
 
-  /// Lebar kotak Marker yang disarankan untuk ukuran pin [size].
   static double markerWidth(double size) => size * 1.24;
 
-  /// Tinggi kotak Marker yang disarankan untuk ukuran pin [size].
   static double markerHeight(double size) => size * 1.28;
 
   @override
@@ -893,9 +864,6 @@ class _SpotsMapPinPainter extends CustomPainter {
       old.active != active;
 }
 
-/// Lapisan label nama tempat bergaya kartografi di atas `FlutterMap`:
-/// mengelompokkan postingan dari tempat yang sama menjadi 1 label saja, serta
-/// menghindari tabrakan dengan seluruh pin, titik GPS pengguna, dan label lain.
 class SpotsMapLabelsLayer extends StatelessWidget {
   const SpotsMapLabelsLayer({
     super.key,
@@ -994,7 +962,6 @@ class _SpotsMapLabelsPainter extends CustomPainter {
     );
     final obstacles = <Rect>[];
 
-    // Hindari menimpa titik lokasi biru pengguna (_MeDot)
     final me = userPoint;
     if (me != null && me.latitude.isFinite && me.longitude.isFinite) {
       final mePos = camera.latLngToScreenOffset(me);
@@ -1025,10 +992,7 @@ class _SpotsMapLabelsPainter extends CustomPainter {
       if (!viewport.inflate(48).overlaps(rect)) continue;
       obstacles.add(rect);
       if (item.isCluster && !item.isBundle) {
-        // Sisihkan ruang lencana angka di kanan atas pin agar tidak tertutup label.
-        obstacles.add(
-          Rect.fromLTWH(rect.right - 10, rect.top - 6, 22, 22),
-        );
+        obstacles.add(Rect.fromLTWH(rect.right - 10, rect.top - 6, 22, 22));
       }
       projected.add((item, pos, rect));
     }
@@ -1080,14 +1044,11 @@ class _SpotsMapLabelsPainter extends CustomPainter {
       old.bundleMaxZoom != bundleMaxZoom;
 }
 
-/// Batas zoom: di bawah nilai ini peta menampilkan bundle per kecamatan/area,
-/// sedangkan di atas atau sama dengan nilai ini menampilkan pin lokasi.
 const kMapBundleMaxZoom = 13.0;
 
 double _bundleVisualDiameter(double pinSize) =>
     math.max(54.0, math.min(SpotsMapPin.markerWidth(pinSize) + 8.0, 62.0));
 
-/// Nama area ringkas untuk satu bundle kecamatan/kota.
 String bundleAreaLabel(List<Spot> places) {
   final cities = <String>{};
   for (final s in places) {
@@ -1100,8 +1061,6 @@ String bundleAreaLabel(List<Spot> places) {
 }
 
 String _districtBucketKey(Spot s, double zoom) {
-  // Skala sel geografis kira-kira setara kecamatan (~3.3 km) saat zoom 10.5-12.9,
-  // dan melebar di zoom kota/pulau.
   final step = zoom >= 10.5
       ? 0.032
       : zoom >= 8.5
@@ -1113,10 +1072,6 @@ String _districtBucketKey(Spot s, double zoom) {
   return '$cityKey|$latCell|$lngCell';
 }
 
-/// Satu elemen tata letak peta setelah pengelompokan kecamatan atau lokasi:
-/// - `isBundle == true` saat zoom jauh untuk kelompok per kecamatan/area
-/// - `isCluster == true && isBundle == false` saat zoom dekat tetapi >1 tempat sangat berdekatan (1 ikon + badge angka)
-/// - `isCluster == false` untuk 1 pin lokasi tunggal
 class SpotsClusterItem {
   const SpotsClusterItem({
     required this.groups,
@@ -1182,9 +1137,6 @@ class _PinClusterAcc {
 bool _boxesOverlap(Offset a, Offset b, double minW, double minH) =>
     (a.dx - b.dx).abs() < minW && (a.dy - b.dy).abs() < minH;
 
-/// Mengelompokkan grup tempat yang jarak layarnya kurang dari
-/// [minWidthPx] x [minHeightPx] agar pin tidak pernah saling menimpa, bahkan
-/// saat jumlah spot sangat banyak.
 SpotsPinLayout computeMapPinLayout({
   required List<Spot> spots,
   required Offset Function(LatLng point) project,
@@ -1261,7 +1213,6 @@ SpotsPinLayout computeMapPinLayout({
     }
   }
 
-  // Pass lanjutan berdasar centroid agar tidak ada dua pin/bundle yang bersinggungan.
   var current = clusters;
   for (var pass = 0; pass < 4; pass++) {
     final nextGrid = <(int, int), List<_PinClusterAcc>>{};
@@ -1366,11 +1317,11 @@ SpotsPinLayout computeMapPinLayout({
     final rep = g.count == 1
         ? g.reps.first
         : g.groups
-            .firstWhere(
-              (gr) => gr.isActive(focusedIndex),
-              orElse: () => g.groups.first,
-            )
-            .representative(spots, focusedIndex);
+              .firstWhere(
+                (gr) => gr.isActive(focusedIndex),
+                orElse: () => g.groups.first,
+              )
+              .representative(spots, focusedIndex);
     final pos = g.count == 1
         ? LatLng(g.reps.first.lat, g.reps.first.lng)
         : unproject(cPx);
@@ -1480,7 +1431,6 @@ List<Offset> _spiderOffsets(
   return best;
 }
 
-/// Layer pin peta anti-tumpuk (clustering otomatis + spiderfy + sheet daftar).
 class SpotsClusterPinsLayer extends StatelessWidget {
   const SpotsClusterPinsLayer({
     super.key,
@@ -1638,8 +1588,6 @@ class SpotsClusterPinsLayer extends StatelessWidget {
       maxZoom: 16.0,
     ).fit(camera);
 
-    // Jika hasil fit hanya mencakup area kecamatan kecil, pastikan langsung
-    // melewati batas bundleMaxZoom supaya lokasi individunya terbuka.
     final spanLat = (bounds.north - bounds.south).abs();
     final spanLng = (bounds.east - bounds.west).abs();
     final targetZoom = (spanLat <= 0.06 && spanLng <= 0.06)
@@ -1689,10 +1637,7 @@ class SpotsClusterPinsLayer extends StatelessWidget {
 
     if (item.placeCount <= maxSpiderfyCount && onExpandedChanged != null) {
       onExpandedChanged!(item.representative.id);
-      mapController.move(
-        item.center,
-        math.max(camera.zoom, maxZoom - 0.3),
-      );
+      mapController.move(item.center, math.max(camera.zoom, maxZoom - 0.3));
       return;
     }
 
@@ -1705,8 +1650,6 @@ class SpotsClusterPinsLayer extends StatelessWidget {
   }
 }
 
-/// Pin lokasi tunggal yang ditempeli indikator jumlah tempat berdekatan (mis. `2`)
-/// saat beberapa tempat sangat rapat pada mode lokasi.
 class _CountedLocationPin extends StatelessWidget {
   const _CountedLocationPin({
     required this.count,
@@ -1769,8 +1712,6 @@ class _CountedLocationPin extends StatelessWidget {
   }
 }
 
-/// Penanda bundle kecamatan/distrik dengan cincin pelangi bergerak dan cuplikan
-/// gambar bergantian dari tempat di dalamnya sebagai petunjuk visual (> 1 tempat).
 class _AnimatedDistrictBundle extends StatefulWidget {
   const _AnimatedDistrictBundle({
     required this.count,
@@ -1808,18 +1749,16 @@ class _AnimatedDistrictBundleState extends State<_AnimatedDistrictBundle>
         : 'demo:${spot.category}:${spot.id}';
     final hash = seed.hashCode.abs();
     return switch (spot.category) {
-      'kuliner' => hash.isEven
-          ? 'assets/photos/kuliner.jpg'
-          : 'assets/photos/sate.jpg',
-      'kafe' => hash.isEven
-          ? 'assets/photos/hangout.jpg'
-          : 'assets/photos/nongkrong.jpg',
-      'belanja' => hash.isEven
-          ? 'assets/photos/nongkrong.jpg'
-          : 'assets/photos/sate.jpg',
-      _ => hash.isEven
-          ? 'assets/photos/taman.jpg'
-          : 'assets/photos/hangout.jpg',
+      'kuliner' =>
+        hash.isEven ? 'assets/photos/kuliner.jpg' : 'assets/photos/sate.jpg',
+      'kafe' =>
+        hash.isEven
+            ? 'assets/photos/hangout.jpg'
+            : 'assets/photos/nongkrong.jpg',
+      'belanja' =>
+        hash.isEven ? 'assets/photos/nongkrong.jpg' : 'assets/photos/sate.jpg',
+      _ =>
+        hash.isEven ? 'assets/photos/taman.jpg' : 'assets/photos/hangout.jpg',
     };
   }
 
@@ -1854,16 +1793,7 @@ class _AnimatedDistrictBundleState extends State<_AnimatedDistrictBundle>
     super.dispose();
   }
 
-  static const _rainbow = [
-    coral,
-    yellow,
-    lime,
-    mint,
-    sky,
-    piko,
-    grape,
-    coral,
-  ];
+  static const _rainbow = [coral, yellow, lime, mint, sky, piko, grape, coral];
 
   @override
   Widget build(BuildContext context) {
@@ -1896,8 +1826,9 @@ class _AnimatedDistrictBundleState extends State<_AnimatedDistrictBundle>
               final tilt = calm(context)
                   ? 0.0
                   : math.sin(t * 4 * math.pi) * 0.065;
-              final rainbowColor = _rainbow[(t * (_rainbow.length - 1)).floor() %
-                  (_rainbow.length - 1)];
+              final rainbowColor =
+                  _rainbow[(t * (_rainbow.length - 1)).floor() %
+                      (_rainbow.length - 1)];
 
               Widget inside = const ColoredBox(color: piko);
               if (previews.isNotEmpty) {
@@ -1908,7 +1839,10 @@ class _AnimatedDistrictBundleState extends State<_AnimatedDistrictBundle>
                     ? 0.0
                     : ((t * previews.length) % 1.0) - 0.5;
                 inside = AnimatedSwitcher(
-                  duration: motionTime(context, const Duration(milliseconds: 420)),
+                  duration: motionTime(
+                    context,
+                    const Duration(milliseconds: 420),
+                  ),
                   child: KeyedSubtree(
                     key: ValueKey('${previews[idx].id}-$idx'),
                     child: Transform.translate(
@@ -1927,7 +1861,6 @@ class _AnimatedDistrictBundleState extends State<_AnimatedDistrictBundle>
                 children: [
                   _PulseRing(diameter: d, progress: wave1, color: rainbowColor),
                   _PulseRing(diameter: d, progress: wave2, color: rainbowColor),
-                  // Tumpukan kartu warna-warni bergerak di belakang sebagai tanda >1 tempat
                   Transform.rotate(
                     angle: -0.15 + tilt,
                     child: Container(
@@ -2059,16 +1992,12 @@ class _PulseRing extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(
-          color: color.withValues(alpha: alpha),
-          width: 2.5,
-        ),
+        border: Border.all(color: color.withValues(alpha: alpha), width: 2.5),
       ),
     );
   }
 }
 
-/// Menampilkan daftar tempat di dalam kelompok yang terlalu padat di satu titik.
 Future<void> showClusterSpotsSheet(
   BuildContext context, {
   required List<Spot> spots,

@@ -1,9 +1,3 @@
-// Ekspor aset desain Spots ke SVG (logo, ikon, maskot, Apo) untuk Figma.
-//
-//   cd mobile
-//   flutter test tool/design_export_test.dart
-//
-// Hasil ada di mobile/design/.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -23,7 +17,6 @@ String n(double v) {
   return s.contains('.') ? s.replaceFirst(RegExp(r'\.?0+$'), '') : s;
 }
 
-/// Canvas yang mencatat gambar sebagai elemen SVG.
 class SvgCanvas implements Canvas {
   final out = StringBuffer();
   final defs = StringBuffer();
@@ -79,9 +72,7 @@ class SvgCanvas implements Canvas {
       for (var i = 0; i <= steps; i++) {
         final t = m.getTangentForOffset(m.length * i / steps);
         if (t == null) continue;
-        b.write(
-          '${i == 0 ? 'M' : 'L'}${n(t.position.dx)} ${n(t.position.dy)}',
-        );
+        b.write('${i == 0 ? 'M' : 'L'}${n(t.position.dx)} ${n(t.position.dy)}');
       }
       if (m.isClosed) b.write('Z');
     }
@@ -105,8 +96,7 @@ class SvgCanvas implements Canvas {
   @override
   void translate(double dx, double dy) => _m.translateByDouble(dx, dy, 0, 1);
   @override
-  void scale(double sx, [double? sy]) =>
-      _m.scaleByDouble(sx, sy ?? sx, 1, 1);
+  void scale(double sx, [double? sy]) => _m.scaleByDouble(sx, sy ?? sx, 1, 1);
   @override
   void rotate(double radians) => _m.rotateZ(radians);
   @override
@@ -229,7 +219,12 @@ void main() {
       write(
         'maskot/${kind.name}/${kind.name}_lambai.svg',
         paint(
-          MascotPainter(kind: kind, mood: MascotMood.happy, wave: true, still: true),
+          MascotPainter(
+            kind: kind,
+            mood: MascotMood.happy,
+            wave: true,
+            still: true,
+          ),
           240,
         ),
       );
@@ -243,8 +238,14 @@ void main() {
     }
 
     final palette = {
-      'ink': ink, 'blue': blue, 'coral': coral, 'yellow': yellow,
-      'mint': mint, 'pale': pale, 'line': line, 'muted': muted,
+      'ink': ink,
+      'blue': blue,
+      'coral': coral,
+      'yellow': yellow,
+      'mint': mint,
+      'pale': pale,
+      'line': line,
+      'muted': muted,
     };
     final chips = StringBuffer();
     var x = 0;

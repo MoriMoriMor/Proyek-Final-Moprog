@@ -20,7 +20,6 @@ import 'ui/spot_icons.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
-/// Batas maksimal durasi video untuk postingan & reels.
 const maxVideoDuration = Duration(seconds: 60);
 
 class CreateSpotScreen extends StatefulWidget {
@@ -47,8 +46,6 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
   String? storeId;
   List<UserProfile> tagged = [];
 
-  /// Tempat terdaftar di sekitar pin. Pengguna wajib memilih salah satu atau
-  /// "Tempat baru", supaya dokumentasi masuk ke tempat yang benar.
   List<Place> places = [];
   String? placeId;
   bool newPlace = true;
@@ -127,7 +124,6 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
                       ) ==
                       norm,
             )) {
-          // Jangan paksa "Tempat baru" jika ada tempat identik tepat di titik ini.
           newPlace = false;
         }
       });
@@ -358,10 +354,7 @@ class _CreateSpotScreenState extends State<CreateSpotScreen> {
   Widget _placePicker() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
-        'Tempat ini sudah ada?',
-        style: display(15, color: inkOf(context)),
-      ),
+      Text('Tempat ini sudah ada?', style: display(15, color: inkOf(context))),
       const SizedBox(height: 8),
       SpotsSegmentedControl<bool>(
         compact: true,

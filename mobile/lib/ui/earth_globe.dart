@@ -8,7 +8,6 @@ import 'map_pin.dart';
 import 'motion.dart';
 import 'theme.dart';
 
-/// Data titik ilustrasi di permukaan Bumi untuk ditampilkan pada globe 3D.
 class GlobeSpotPin {
   const GlobeSpotPin({
     required this.title,
@@ -24,10 +23,7 @@ class GlobeSpotPin {
   final bool indonesia;
 }
 
-/// Titik ilustrasi terbatas yang tersebar merata di seluruh dunia (bukan data
-/// live database) supaya globe tetap lapang dan tidak terlalu penuh.
 const List<GlobeSpotPin> kGlobeSpots = [
-  // Nusantara — tersebar rapi dari barat ke timur
   GlobeSpotPin(
     title: 'Kopi Aceh',
     city: 'Aceh',
@@ -84,7 +80,6 @@ const List<GlobeSpotPin> kGlobeSpots = [
     lon: 138.20,
     indonesia: true,
   ),
-  // Asia & Oseania
   GlobeSpotPin(
     title: 'Kuliner Tokyo',
     city: 'Tokyo',
@@ -134,7 +129,6 @@ const List<GlobeSpotPin> kGlobeSpots = [
     lat: -36.84,
     lon: 174.76,
   ),
-  // Timur Tengah & Eropa
   GlobeSpotPin(
     title: 'Wisata Gurun',
     city: 'Dubai',
@@ -184,7 +178,6 @@ const List<GlobeSpotPin> kGlobeSpots = [
     lat: 59.91,
     lon: 10.75,
   ),
-  // Afrika
   GlobeSpotPin(
     title: 'Jelajah Budaya',
     city: 'Kairo',
@@ -213,7 +206,6 @@ const List<GlobeSpotPin> kGlobeSpots = [
     lat: -33.92,
     lon: 18.42,
   ),
-  // Amerika Utara & Selatan
   GlobeSpotPin(
     title: 'Olahraga Taman',
     city: 'New York',
@@ -265,7 +257,6 @@ const List<GlobeSpotPin> kGlobeSpots = [
   ),
 ];
 
-/// Latar angkasa luar penuh layar berbasis vektor (tajam di semua ukuran layar).
 class CosmicSpaceBackdrop extends StatefulWidget {
   const CosmicSpaceBackdrop({super.key, required this.wide});
   final bool wide;
@@ -319,8 +310,6 @@ class _CosmicSpacePainter extends CustomPainter {
   final double phase;
   final bool wide;
 
-  // Kecepatan kelip harus bilangan bulat agar sin(phase * speed * 2pi)
-  // mulus tanpa lonjakan saat loop 8 detik berulang.
   static final List<(double x, double y, double r, double speed, int tint)>
   _stars = () {
     final rng = math.Random(4207);
@@ -479,8 +468,6 @@ class _GlobeMotion extends ChangeNotifier {
   }
 }
 
-/// Ilustrasi Globe Bumi 3D bergaya chibi Spots berdasarkan garis pantai asli
-/// Natural Earth, berputar mulus dengan titik ilustrasi di seluruh dunia.
 class SpotsEarthGlobe extends StatefulWidget {
   const SpotsEarthGlobe({super.key, this.compact = false});
   final bool compact;
@@ -593,8 +580,10 @@ class _SpotsEarthGlobeState extends State<SpotsEarthGlobe>
         final w = box.maxWidth;
         final h = box.maxHeight;
         final shortest = math.min(w, h);
-        final radius =
-            (shortest * (widget.compact ? .37 : .385)).clamp(76.0, 215.0);
+        final radius = (shortest * (widget.compact ? .37 : .385)).clamp(
+          76.0,
+          215.0,
+        );
         final center = Offset(w * .5, h * .51);
         _lastCenter = center;
         _lastRadius = radius;
@@ -608,8 +597,8 @@ class _SpotsEarthGlobeState extends State<SpotsEarthGlobe>
             onHorizontalDragUpdate: (d) => _motion.dragDelta(d.delta.dx),
             onHorizontalDragEnd: (d) {
               _motion.dragging = false;
-              _motion.dragVelocityDeg =
-                  (-d.velocity.pixelsPerSecond.dx * 0.08).clamp(-95.0, 95.0);
+              _motion.dragVelocityDeg = (-d.velocity.pixelsPerSecond.dx * 0.08)
+                  .clamp(-95.0, 95.0);
             },
             onHorizontalDragCancel: () => _motion.dragging = false,
             child: RepaintBoundary(
@@ -683,31 +672,31 @@ class _ChibiEarthPainter extends CustomPainter {
   static final Path _unitCloudPath = _buildUnitCloudPath();
 
   static Path _buildUnitCloudPath() {
-    var puff = Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 11.5));
+    var puff = Path()
+      ..addOval(Rect.fromCircle(center: Offset.zero, radius: 11.5));
     for (final part in [
-      Path()
-        ..addOval(Rect.fromCircle(center: const Offset(-10.0, 2.5), radius: 8.5)),
-      Path()
-        ..addOval(Rect.fromCircle(center: const Offset(10.5, 2.0), radius: 9.0)),
-      Path()
-        ..addRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(
-              center: const Offset(0.0, 5.5),
-              width: 34.0,
-              height: 10.0,
-            ),
-            const Radius.circular(5.0),
+      Path()..addOval(
+        Rect.fromCircle(center: const Offset(-10.0, 2.5), radius: 8.5),
+      ),
+      Path()..addOval(
+        Rect.fromCircle(center: const Offset(10.5, 2.0), radius: 9.0),
+      ),
+      Path()..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: const Offset(0.0, 5.5),
+            width: 34.0,
+            height: 10.0,
           ),
+          const Radius.circular(5.0),
         ),
+      ),
     ]) {
       puff = Path.combine(PathOperation.union, puff, part);
     }
     return puff;
   }
 
-  /// Animasi mendarat satu kali saat awal tampil atau saat pin diketuk,
-  /// lalu tetap tenang tanpa menghilang/berkedip ulang.
   (double lift, double scaleX, double scaleY, double opacity, double ripple)
   _dropMotion(double ageSec, bool reduced) {
     if (reduced || ageSec >= 1.05) {
@@ -754,10 +743,8 @@ class _ChibiEarthPainter extends CustomPainter {
     final sphereRect = Rect.fromCircle(center: center, radius: radius);
     final globeClip = Path()..addOval(sphereRect);
 
-    // 1. Busur lintasan orbit bagian belakang
     _drawOrbitArc(canvas, orbitPhase, front: false);
 
-    // 2. Pendaran atmosfer luar
     final atmoRadius = radius * 1.22;
     canvas.drawCircle(
       center,
@@ -773,7 +760,6 @@ class _ChibiEarthPainter extends CustomPainter {
         ).createShader(Rect.fromCircle(center: center, radius: atmoRadius)),
     );
 
-    // 3. Permukaan samudra 3D
     canvas.drawCircle(
       center,
       radius,
@@ -794,10 +780,8 @@ class _ChibiEarthPainter extends CustomPainter {
     canvas.save();
     canvas.clipPath(globeClip);
 
-    // 4. Garis lintang & bujur
     _drawGraticule(canvas, lonRad);
 
-    // 5. Daratan Natural Earth
     final landPath = _buildVisibleLandPath(lonRad);
 
     canvas.drawPath(
@@ -853,24 +837,26 @@ class _ChibiEarthPainter extends CustomPainter {
       Offset(center.dx - radius * .32, center.dy - radius * .34),
       radius * .88,
       Paint()
-        ..shader = RadialGradient(
-          colors: [
-            const Color(0xFFE9FFC4).withValues(alpha: .34),
-            Colors.transparent,
-          ],
-        ).createShader(
-          Rect.fromCircle(
-            center: Offset(center.dx - radius * .32, center.dy - radius * .34),
-            radius: radius * .88,
-          ),
-        ),
+        ..shader =
+            RadialGradient(
+              colors: [
+                const Color(0xFFE9FFC4).withValues(alpha: .34),
+                Colors.transparent,
+              ],
+            ).createShader(
+              Rect.fromCircle(
+                center: Offset(
+                  center.dx - radius * .32,
+                  center.dy - radius * .34,
+                ),
+                radius: radius * .88,
+              ),
+            ),
     );
     canvas.restore();
 
-    // 6. Awan gembul chibi (memakai path terprekomputasi agar mulus)
     _drawChibiClouds(canvas, lonRad, cloudShiftRad);
 
-    // 7. Bayangan malam lembut & kilau kapsul kaca
     canvas.drawCircle(
       center,
       radius,
@@ -887,9 +873,8 @@ class _ChibiEarthPainter extends CustomPainter {
         ).createShader(sphereRect),
     );
 
-    canvas.restore(); // lepas globeClip
+    canvas.restore();
 
-    // Cincin atmosfer tipis
     canvas.drawCircle(
       center,
       radius,
@@ -903,7 +888,6 @@ class _ChibiEarthPainter extends CustomPainter {
         ).createShader(sphereRect),
     );
 
-    // 8. Pin ilustrasi di seluruh dunia (digambar sinkron di Canvas -> bebas kedip)
     final cl = math.cos(lonRad), sl = math.sin(lonRad);
     final cp = math.cos(centerLatRad), sp = math.sin(centerLatRad);
     final ct = math.cos(tiltRad), st = math.sin(tiltRad);
@@ -933,7 +917,6 @@ class _ChibiEarthPainter extends CustomPainter {
 
     for (final v in visible) {
       final pos = Offset(center.dx + v.x * radius, center.dy - v.y * radius);
-      // Pudar halus saat mendekati horizon agar tidak pernah mendadak muncul/hilang
       final hzRaw = ((v.z - 0.10) / 0.24).clamp(0.0, 1.0);
       final horizonFade = hzRaw * hzRaw * (3.0 - 2.0 * hzRaw);
 
@@ -965,8 +948,9 @@ class _ChibiEarthPainter extends CustomPainter {
         );
       }
 
-      final bob =
-          reduced ? 0.0 : math.sin(elapsed * 2.0 + v.index * 1.15) * 1.4;
+      final bob = reduced
+          ? 0.0
+          : math.sin(elapsed * 2.0 + v.index * 1.15) * 1.4;
       final depthScale = (.76 + .24 * v.z).clamp(.76, 1.0);
       final pinSize = (radius * .19).clamp(22.0, 33.0) * depthScale;
       final pinAnchor = Offset(pos.dx, pos.dy - lift + bob);
@@ -982,7 +966,6 @@ class _ChibiEarthPainter extends CustomPainter {
       );
     }
 
-    // 9. Busur lintasan orbit bagian depan
     _drawOrbitArc(canvas, orbitPhase, front: true);
   }
 
@@ -992,7 +975,11 @@ class _ChibiEarthPainter extends CustomPainter {
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.rotate(-.28);
-    final rect = Rect.fromCenter(center: Offset.zero, width: rx * 2, height: ry * 2);
+    final rect = Rect.fromCenter(
+      center: Offset.zero,
+      width: rx * 2,
+      height: ry * 2,
+    );
     final startAngle = front ? 0.0 : math.pi;
     canvas.drawArc(
       rect,
@@ -1127,7 +1114,8 @@ class _ChibiEarthPainter extends CustomPainter {
       canvas.scale(k);
       canvas.drawPath(
         _unitCloudPath,
-        Paint()..color = Colors.white.withValues(alpha: (.82 * z2).clamp(.25, .86)),
+        Paint()
+          ..color = Colors.white.withValues(alpha: (.82 * z2).clamp(.25, .86)),
       );
       canvas.restore();
     }
@@ -1199,7 +1187,9 @@ class _ChibiEarthPainter extends CustomPainter {
             Offset(center.dx + b.x * radius, center.dy - b.y * radius),
           ];
         } else if (aIn && bIn) {
-          current?.add(Offset(center.dx + b.x * radius, center.dy - b.y * radius));
+          current?.add(
+            Offset(center.dx + b.x * radius, center.dy - b.y * radius),
+          );
         } else if (aIn && !bIn) {
           final hit = _horizonHit(a, b);
           if (current != null) {
@@ -1238,8 +1228,6 @@ class _ChibiEarthPainter extends CustomPainter {
             if (visited[j] && j != i) continue;
             var d = (chains[j].enterAngle - ch.exitAngle) % (math.pi * 2);
             if (d < 0) d += math.pi * 2;
-            // Izinkan celah balik kecil (< ~9°) agar lekukan pantai di tepi horizon
-            // tidak memutar 355° mengelilingi seluruh bola Bumi menjadi hijau penuh.
             if (d > math.pi * 1.95) d -= math.pi * 2;
             final pick = (bestDelta < 0 || d < 0)
                 ? d.abs() < bestDelta.abs()

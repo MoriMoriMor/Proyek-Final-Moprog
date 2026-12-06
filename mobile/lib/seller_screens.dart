@@ -81,8 +81,6 @@ Future<String?> askReason(
   ).whenComplete(controller.dispose);
 }
 
-// ---------- Daftarkan toko ----------
-
 class ApplyStorePage extends StatefulWidget {
   const ApplyStorePage({super.key, required this.repo, this.start});
   final SpotsRepository repo;
@@ -467,8 +465,7 @@ class _ApplyStorePageState extends State<ApplyStorePage> {
                     minLines: 2,
                     maxLines: 3,
                     decoration: const InputDecoration(
-                      hintText:
-                          'Jelaskan bukti keaslian (rekening atas nama usaha, papan nama, nota, dll.)',
+                      hintText: 'Jelaskan bukti keaslian (rekening atas nama usaha, papan nama, nota, dll.)',
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -649,8 +646,6 @@ class _AuditSection extends StatelessWidget {
     ),
   );
 }
-
-// ---------- Dashboard toko ----------
 
 class SellerPage extends StatefulWidget {
   const SellerPage({super.key, required this.repo, required this.store});
@@ -1515,8 +1510,6 @@ class _StoreSettingsState extends State<_StoreSettings> {
   );
 }
 
-// ---------- Review admin ----------
-
 class AdminReviewPage extends StatefulWidget {
   const AdminReviewPage({super.key, required this.repo});
   final SpotsRepository repo;
@@ -1529,7 +1522,8 @@ class _AdminReviewPageState extends State<AdminReviewPage> {
   final Map<String, Set<String>> _checked = {};
   bool busy = false;
 
-  Set<String> _checksFor(String id) => _checked.putIfAbsent(id, () => <String>{});
+  Set<String> _checksFor(String id) =>
+      _checked.putIfAbsent(id, () => <String>{});
 
   void _toggleCheck(String id, String key) => setState(() {
     final set = _checksFor(id);
@@ -1949,7 +1943,6 @@ class _DossierLine extends StatelessWidget {
   );
 }
 
-/// Kartu status toko untuk Profil: daftar, menunggu, ditolak, atau kelola.
 class StoreEntryCard extends StatefulWidget {
   const StoreEntryCard({super.key, required this.repo, this.start});
   final SpotsRepository repo;
@@ -2097,7 +2090,9 @@ class _EntryTile extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: color,
-                borderRadius: BorderRadius.circular(innerRadius(radiusCard, 12)),
+                borderRadius: BorderRadius.circular(
+                  innerRadius(radiusCard, 12),
+                ),
                 boxShadow: [
                   BoxShadow(color: edgeOf(color), offset: const Offset(0, 3)),
                 ],

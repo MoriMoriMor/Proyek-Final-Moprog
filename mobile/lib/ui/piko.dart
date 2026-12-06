@@ -6,7 +6,6 @@ export 'mascots.dart';
 
 enum PikoMood { happy, wow, sleepy, wink, laugh, love, cool }
 
-/// Piko, maskot utama Spots. Pintasan untuk [Mascot] jenis piko.
 class Piko extends StatelessWidget {
   const Piko({
     super.key,

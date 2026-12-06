@@ -21,9 +21,6 @@ class _Slide {
   final String kicker, big, highlight;
 }
 
-/// Halaman sambutan dengan ilustrasi Globe Bumi 3D bergaya chibi dari luar
-/// angkasa, animasi pin lokasi jatuh, dan tata letak kaca seragam di ponsel
-/// maupun desktop.
 class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key, required this.repo, required this.onDone});
   final SpotsRepository repo;
@@ -234,10 +231,7 @@ class _WelcomePageState extends State<WelcomePage> {
             ),
           ),
           const SizedBox(width: 18),
-          Expanded(
-            flex: 13,
-            child: SpotsEarthGlobe(compact: veryShort),
-          ),
+          Expanded(flex: 13, child: SpotsEarthGlobe(compact: veryShort)),
         ],
       ),
     );
@@ -265,9 +259,7 @@ class _WelcomePageState extends State<WelcomePage> {
               ),
             ),
             SizedBox(height: compactH ? 2 : 6),
-            Expanded(
-              child: SpotsEarthGlobe(compact: compactH),
-            ),
+            Expanded(child: SpotsEarthGlobe(compact: compactH)),
             SizedBox(height: compactH ? 2 : 6),
             GestureDetector(
               onHorizontalDragEnd: (d) {
@@ -588,7 +580,6 @@ class _ActionStack extends StatelessWidget {
   }
 }
 
-/// Logo "G" untuk tombol masuk dengan Google.
 class GoogleMark extends StatelessWidget {
   const GoogleMark({super.key, this.size = 20});
   final double size;

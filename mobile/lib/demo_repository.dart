@@ -8,8 +8,6 @@ import 'spot.dart';
 import 'spots_repository.dart';
 import 'ui/widgets.dart' show memoryImages;
 
-/// Data contoh di memori untuk mencoba tampilan tanpa proyek Supabase.
-/// Aktif dengan `--dart-define=SPOTS_DEMO=true` atau tombol di layar setup.
 class DemoSpotsRepository extends SpotsRepository {
   DemoSpotsRepository() : super(null);
 
@@ -210,7 +208,6 @@ class DemoSpotsRepository extends SpotsRepository {
       4.9,
       3,
     ),
-    // Orang lain mendokumentasikan tempat yang sama dengan d1 dan d10.
     _row(
       'd11',
       'Gilang',
@@ -685,7 +682,9 @@ class DemoSpotsRepository extends SpotsRepository {
 
   String _uniqueAutoHandle(String seed, String userId) {
     final raw = seed.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-    final base = raw.length >= 3 ? raw.substring(0, math.min(14, raw.length)) : 'kamu.spots';
+    final base = raw.length >= 3
+        ? raw.substring(0, math.min(14, raw.length))
+        : 'kamu.spots';
     var candidate = base;
     var suffix = 1;
     while (_profiles.values.any(
@@ -969,10 +968,10 @@ class DemoSpotsRepository extends SpotsRepository {
     String? autoJoin;
     if (placeId == null && norm.length >= 2) {
       for (final row in _rows) {
-        final rNorm = (row['title'] as String)
-            .trim()
-            .toLowerCase()
-            .replaceAll(RegExp(r'\s+'), ' ');
+        final rNorm = (row['title'] as String).trim().toLowerCase().replaceAll(
+          RegExp(r'\s+'),
+          ' ',
+        );
         final meters =
             _km(lat, lng, row['lat'] as double, row['lng'] as double) * 1000;
         if (meters <= 65 && rNorm == norm) {
@@ -1070,8 +1069,6 @@ class DemoSpotsRepository extends SpotsRepository {
     if (spot.ownerId != _user) throw StateError('Bukan spot kamu.');
     _rows.removeWhere((r) => r['id'] == spot.id);
   }
-
-  // ---------- Marketplace demo ----------
 
   String _me() {
     final id = _user;
@@ -1393,7 +1390,6 @@ class DemoSpotsRepository extends SpotsRepository {
       'created_at': DateTime.now().toIso8601String(),
       'items': items,
     });
-    // Toko demo menerima pesanan otomatis setelah beberapa detik.
     Future<void>.delayed(const Duration(seconds: 4), () {
       final o = _orders.firstWhere((x) => x['id'] == id);
       if (o['status'] == 'menunggu') o['status'] = 'diterima';
@@ -1511,8 +1507,6 @@ class DemoSpotsRepository extends SpotsRepository {
     }
   }
 
-  // ---------- Profil sosial demo ----------
-
   static const _demoStreaks = {
     'Rara': 9,
     'Bimo': 3,
@@ -1561,7 +1555,6 @@ class DemoSpotsRepository extends SpotsRepository {
       ),
   };
 
-  /// Pasangan "pengikut>diikuti".
   final _follows = <String>{
     'u-Rara>u-Bimo',
     'u-Bimo>u-Rara',
@@ -1829,7 +1822,9 @@ class DemoSpotsRepository extends SpotsRepository {
     );
   }
 
-  final List<({String reporter, String targetType, String targetId, String reason})>
+  final List<
+    ({String reporter, String targetType, String targetId, String reason})
+  >
   _demoReports = [];
   final Map<String, Set<String>> _demoBlocks = {};
 
@@ -1859,7 +1854,9 @@ class DemoSpotsRepository extends SpotsRepository {
   @override
   Future<void> setBlocked(String targetUserId, bool block) async {
     final me = _me();
-    if (me == targetUserId) throw StateError('Tidak bisa memblokir diri sendiri.');
+    if (me == targetUserId) {
+      throw StateError('Tidak bisa memblokir diri sendiri.');
+    }
     final set = _demoBlocks.putIfAbsent(me, () => <String>{});
     if (block) {
       set.add(targetUserId);

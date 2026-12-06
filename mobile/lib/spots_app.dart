@@ -144,7 +144,6 @@ class _Tab {
   final int index;
 }
 
-// Indeks tab: 0 Beranda, 1 Jelajah, 2 Peta, 3 Reels, 4 Market, 5 Profil.
 const _tabs = [
   _Tab('Beranda', Glyph.home, coral, 0),
   _Tab('Jelajah', Glyph.compass, caramel, 1),
@@ -205,7 +204,6 @@ class _SpotsShellState extends State<SpotsShell> {
     });
   }
 
-  /// Simpan streak ke profil supaya teman bisa melihatnya.
   Future<void> syncStreak() async {
     final streak = GameState.instance.streak;
     if (repo.userId == null || streak == 0) return;
@@ -235,7 +233,6 @@ class _SpotsShellState extends State<SpotsShell> {
     await openIncoming();
   }
 
-  /// Membuka spot, toko, atau undangan dari tautan yang dibagikan.
   Future<void> openIncoming() async {
     final link = parseIncoming(Uri.base);
     if (link == null || !mounted) return;
@@ -339,7 +336,6 @@ class _SpotsShellState extends State<SpotsShell> {
           category: tab == 3 ? null : category,
           query: tab == 1 ? search.text.trim() : null,
         );
-        // Belum ada spot di sekitar: tampilkan yang lagi ramai di kota lain.
         final fallback = near && found.isEmpty;
         if (fallback) {
           found = await repo.feed(
@@ -381,11 +377,7 @@ class _SpotsShellState extends State<SpotsShell> {
         if (calm(context)) {
           _feedScroll.jumpTo(0);
         } else {
-          _feedScroll.animateTo(
-            0,
-            duration: motionPage,
-            curve: easyEaseCurve,
-          );
+          _feedScroll.animateTo(0, duration: motionPage, curve: easyEaseCurve);
         }
       }
       if (index == 0 || index == 1 || index == 2 || index == 3) {
@@ -535,8 +527,6 @@ class _SpotsShellState extends State<SpotsShell> {
     5 => _profile(wide),
     _ => _feed(wide),
   };
-
-  // ---------- Beranda & Jelajah ----------
 
   Widget _feed(bool wide) {
     final explore = tab == 1;
@@ -880,11 +870,7 @@ class _SpotsShellState extends State<SpotsShell> {
           const SizedBox(height: 3),
           Text(
             'Mau ke mana hari ini?',
-            style: display(
-              wide ? 30 : 26,
-              color: inkOf(context),
-              height: 1.08,
-            ),
+            style: display(wide ? 30 : 26, color: inkOf(context), height: 1.08),
           ),
         ],
       ),
@@ -911,7 +897,10 @@ class _SpotsShellState extends State<SpotsShell> {
                 alignment: Alignment.centerLeft,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('Jelajah', style: display(34, color: inkOf(context))),
+                  child: Text(
+                    'Jelajah',
+                    style: display(34, color: inkOf(context)),
+                  ),
                 ),
               ),
             ),
@@ -956,11 +945,7 @@ class _SpotsShellState extends State<SpotsShell> {
                         search.clear();
                         if (exploreMode == 0) refresh();
                       },
-                      icon: const SpotIcon(
-                        Glyph.close,
-                        size: 18,
-                        tint: false,
-                      ),
+                      icon: const SpotIcon(Glyph.close, size: 18, tint: false),
                     ),
             ),
           ),
@@ -984,8 +969,6 @@ class _SpotsShellState extends State<SpotsShell> {
     ),
   );
 
-  // ---------- Peta ----------
-
   void _focusMapGroup(MapPlaceGroup group, {bool cycle = false}) {
     final active = group.isActive(focused);
     if (active && cycle && group.indices.length == 1) {
@@ -993,8 +976,8 @@ class _SpotsShellState extends State<SpotsShell> {
       return;
     }
     final nextIdx = cycle && active && group.indices.length > 1
-        ? group.indices[
-              (group.indices.indexOf(focused) + 1) % group.indices.length]
+        ? group.indices[(group.indices.indexOf(focused) + 1) %
+              group.indices.length]
         : group.indices.first;
     final wasHidden = focused < 0;
     setState(() => focused = nextIdx);
@@ -1015,7 +998,8 @@ class _SpotsShellState extends State<SpotsShell> {
     final here = position == null
         ? null
         : LatLng(position!.latitude, position!.longitude);
-    final hasSelection = spots.isNotEmpty && focused >= 0 && focused < spots.length;
+    final hasSelection =
+        spots.isNotEmpty && focused >= 0 && focused < spots.length;
     final bottomInset = wide ? 24.0 : 112.0;
 
     final CameraFit? overviewFit;
@@ -1264,8 +1248,6 @@ class _SpotsShellState extends State<SpotsShell> {
     );
   }
 
-  // ---------- Profil ----------
-
   Widget _profile(bool wide) {
     final me = repo.userId;
     if (me == null) {
@@ -1318,9 +1300,6 @@ class _SpotsShellState extends State<SpotsShell> {
   }
 }
 
-// ---------- Komponen kecil ----------
-
-/// Maskot interaktif pengganti tombol refresh di bagian "Dekat kamu".
 class _DekatMascot extends StatefulWidget {
   const _DekatMascot();
   @override
@@ -1369,10 +1348,7 @@ class _DekatMascotState extends State<_DekatMascot> {
           if (_showTip)
             Container(
               margin: const EdgeInsets.only(right: 6),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 5,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: cardOf(context),
                 borderRadius: BorderRadius.circular(14),
@@ -1400,8 +1376,6 @@ class _DekatMascotState extends State<_DekatMascot> {
   );
 }
 
-/// Tombol Peta & jumlah destinasi yang dapat ditekan untuk memilih tipe spot.
-/// Warnanya otomatis mengikuti warna tipe spot yang sedang dipilih.
 class _MapTypeFilterButton extends StatelessWidget {
   const _MapTypeFilterButton({
     required this.selected,
@@ -1439,7 +1413,9 @@ class _MapTypeFilterButton extends StatelessWidget {
             color: bg,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: activeCat == null ? lineOf(context) : fg.withValues(alpha: .28),
+              color: activeCat == null
+                  ? lineOf(context)
+                  : fg.withValues(alpha: .28),
               width: 1.4,
             ),
             boxShadow: surfaceShadow,
@@ -1677,7 +1653,6 @@ class _FloatingNav extends StatelessWidget {
   final VoidCallback onCreate;
   final bool dark;
 
-  // Beranda (0), Peta (2) | + | Reels (3), Market (4). Profil berada di kanan atas.
   static const left = [0, 2], right = [3, 4];
 
   bool active(int index) => index == 0 ? (tab == 0 || tab == 1) : tab == index;
@@ -2304,9 +2279,7 @@ class _MiniCard extends StatelessWidget {
                   colors: [Color(0xFF62A2FF), Color(0xFF3B76F6)],
                 ),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: .36),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: .36)),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x283B76F6),

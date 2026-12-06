@@ -23,13 +23,8 @@ const activationKeys = <ShortcutActivator, Intent>{
 Duration motionTime(BuildContext context, Duration duration) =>
     calm(context) ? Duration.zero : duration;
 
-/// Menyebarkan status tekan ke ikon dan elemen anak di dalam tombol agar ikut bereaksi.
 class PressFeedback extends InheritedWidget {
-  const PressFeedback({
-    super.key,
-    required this.pressed,
-    required super.child,
-  });
+  const PressFeedback({super.key, required this.pressed, required super.child});
 
   final bool pressed;
 
@@ -42,7 +37,6 @@ class PressFeedback extends InheritedWidget {
       oldWidget.pressed != pressed;
 }
 
-/// Tombol tebal dengan tepi bawah. Saat ditekan, mukanya turun menutup tepi.
 class Chunky extends StatefulWidget {
   const Chunky({
     super.key,
@@ -150,10 +144,7 @@ class _ChunkyState extends State<Chunky> {
                     ? LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [
-                          Color.lerp(face, Colors.white, .16)!,
-                          face,
-                        ],
+                        colors: [Color.lerp(face, Colors.white, .16)!, face],
                       )
                     : null,
                 borderRadius: radius,
@@ -204,7 +195,6 @@ class _ChunkyState extends State<Chunky> {
   }
 }
 
-/// Mengecil sedikit saat ditekan, lalu memantul kembali.
 class Bouncy extends StatefulWidget {
   const Bouncy({
     super.key,
@@ -300,7 +290,6 @@ class _BouncyState extends State<Bouncy> {
   }
 }
 
-/// Muncul dari bawah dengan sedikit pantulan, bergiliran sesuai [index].
 class Rise extends StatefulWidget {
   const Rise({super.key, required this.child, this.index = 0, this.from = 16});
   final Widget child;
@@ -356,7 +345,6 @@ class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
   );
 }
 
-/// Kotak abu yang berkilau selama data dimuat.
 class Shimmer extends StatefulWidget {
   const Shimmer({super.key, required this.child});
   final Widget child;
@@ -424,7 +412,6 @@ class Bone extends StatelessWidget {
   );
 }
 
-/// Titik-titik kecil yang menyebar dari tengah. [progress] 0..1.
 class BurstPainter extends CustomPainter {
   BurstPainter(this.progress, this.colors, {this.count = 8, this.reach = 1});
   final double progress;
@@ -470,7 +457,6 @@ class BurstPainter extends CustomPainter {
   bool shouldRepaint(BurstPainter old) => old.progress != progress;
 }
 
-/// Tombol ikon yang meletup saat diaktifkan.
 class PopToggle extends StatefulWidget {
   const PopToggle({
     super.key,
@@ -550,7 +536,6 @@ class _PopToggleState extends State<PopToggle>
   );
 }
 
-/// Hujan konfeti singkat untuk momen berhasil.
 class Confetti extends StatefulWidget {
   const Confetti({super.key});
   @override

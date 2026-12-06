@@ -23,7 +23,6 @@ Future<void> openSettings(
   ),
 );
 
-/// Halaman Pengaturan: akun, admin ACC toko, preferensi animasi, dan privasi.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
@@ -342,13 +341,8 @@ class _Section extends StatelessWidget {
   );
 }
 
-/// Halaman kelola daftar pengguna yang diblokir.
 class BlockedUsersPage extends StatefulWidget {
-  const BlockedUsersPage({
-    super.key,
-    required this.repo,
-    this.onChanged,
-  });
+  const BlockedUsersPage({super.key, required this.repo, this.onChanged});
 
   final SpotsRepository repo;
   final VoidCallback? onChanged;
@@ -381,10 +375,7 @@ class _BlockedUsersPageState extends State<BlockedUsersPage> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: bgOf(context),
     appBar: AppBar(
-      title: Text(
-        'Daftar blokir',
-        style: display(22, color: inkOf(context)),
-      ),
+      title: Text('Daftar blokir', style: display(22, color: inkOf(context))),
     ),
     body: FutureBuilder<List<UserProfile>>(
       future: _future,
@@ -437,10 +428,7 @@ class _BlockedUsersPageState extends State<BlockedUsersPage> {
                   onPressed: () => _unblock(u),
                   child: const Text(
                     'Buka blokir',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: piko,
-                    ),
+                    style: TextStyle(fontWeight: FontWeight.w900, color: piko),
                   ),
                 ),
               ),

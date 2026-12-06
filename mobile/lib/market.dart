@@ -12,7 +12,6 @@ String rupiah(int value) {
   return '${value < 0 ? '-' : ''}Rp$out';
 }
 
-/// UUID acak untuk kunci permintaan pesanan.
 String newRequestKey() {
   final random = math.Random.secure();
   final bytes = List<int>.generate(16, (_) => random.nextInt(256));
@@ -284,7 +283,6 @@ class StoreApplication {
   final double lat, lng;
   final DateTime createdAt;
 
-  /// Menilai kelengkapan berkas pengajuan untuk membantu audit keamanan admin.
   int get auditCheckCount => [
     ownerLegalName.trim().length >= 3,
     contact.replaceAll(RegExp(r'\D'), '').length >= 9,
@@ -295,35 +293,34 @@ class StoreApplication {
     truthDeclared,
   ].where((ok) => ok).length;
 
-  factory StoreApplication.fromJson(Map<String, dynamic> json) =>
-      StoreApplication(
-        id: json['id'] as String,
-        storeName: json['store_name'] as String? ?? '',
-        category: json['category'] as String? ?? 'lainnya',
-        address: json['address'] as String? ?? '',
-        lat: _double(json['lat']),
-        lng: _double(json['lng']),
-        contact: json['contact'] as String? ?? '',
-        relation: json['relation'] as String? ?? 'pemilik',
-        note: json['note'] as String? ?? '',
-        status: json['status'] as String? ?? 'menunggu',
-        rejectReason: json['reject_reason'] as String?,
-        applicantId: json['applicant_id'] as String? ?? '',
-        applicantName:
-            (json['profiles'] as Map?)?['display_name'] as String? ?? '',
-        applicantUsername:
-            (json['profiles'] as Map?)?['username'] as String? ?? '',
-        ownerLegalName: json['owner_legal_name'] as String? ?? '',
-        operatingHours: json['operating_hours'] as String? ?? '',
-        socialLink: json['social_link'] as String? ?? '',
-        docType: json['doc_type'] as String? ?? 'nib',
-        docNumber: json['doc_number'] as String? ?? '',
-        proofNotes: json['proof_notes'] as String? ?? '',
-        truthDeclared: json['truth_declared'] == true,
-        createdAt:
-            DateTime.tryParse(json['created_at'] as String? ?? '') ??
-            DateTime.now(),
-      );
+  factory StoreApplication.fromJson(
+    Map<String, dynamic> json,
+  ) => StoreApplication(
+    id: json['id'] as String,
+    storeName: json['store_name'] as String? ?? '',
+    category: json['category'] as String? ?? 'lainnya',
+    address: json['address'] as String? ?? '',
+    lat: _double(json['lat']),
+    lng: _double(json['lng']),
+    contact: json['contact'] as String? ?? '',
+    relation: json['relation'] as String? ?? 'pemilik',
+    note: json['note'] as String? ?? '',
+    status: json['status'] as String? ?? 'menunggu',
+    rejectReason: json['reject_reason'] as String?,
+    applicantId: json['applicant_id'] as String? ?? '',
+    applicantName: (json['profiles'] as Map?)?['display_name'] as String? ?? '',
+    applicantUsername: (json['profiles'] as Map?)?['username'] as String? ?? '',
+    ownerLegalName: json['owner_legal_name'] as String? ?? '',
+    operatingHours: json['operating_hours'] as String? ?? '',
+    socialLink: json['social_link'] as String? ?? '',
+    docType: json['doc_type'] as String? ?? 'nib',
+    docNumber: json['doc_number'] as String? ?? '',
+    proofNotes: json['proof_notes'] as String? ?? '',
+    truthDeclared: json['truth_declared'] == true,
+    createdAt:
+        DateTime.tryParse(json['created_at'] as String? ?? '') ??
+        DateTime.now(),
+  );
 }
 
 class CartLine {
@@ -332,12 +329,10 @@ class CartLine {
   int qty;
 }
 
-/// Keranjang untuk satu toko per pesanan.
 class Cart extends ChangeNotifier {
   Store? store;
   final lines = <String, CartLine>{};
 
-  /// Kunci dipakai ulang sampai pesanan berhasil, supaya kirim ulang aman.
   String requestKey = newRequestKey();
 
   int get count => lines.values.fold(0, (sum, line) => sum + line.qty);
@@ -370,7 +365,6 @@ class Cart extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Menyegarkan harga dan stok dari katalog terbaru.
   void refreshProducts(List<Product> fresh) {
     for (final product in fresh) {
       final line = lines[product.id];

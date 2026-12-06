@@ -6,37 +6,25 @@ import 'package:flutter/services.dart';
 
 import 'motion.dart';
 
-/// Keluarga maskot Spots. Semua digambar dengan kode supaya mata,
-/// tangan, dan badan bisa bergerak sendiri-sendiri.
 enum MascotKind {
-  /// Piko, si blob biru. Pemandu utama.
   piko('Piko'),
 
-  /// Mimi, mangkuk mi. Teman kategori kuliner.
   mimi('Mimi'),
 
-  /// Jojo, gelas kopi. Teman kategori kafe.
   jojo('Jojo'),
 
-  /// Gugu, bukit kecil berbendera. Teman kategori destinasi.
   gugu('Gugu'),
 
-  /// Tote, tas belanja. Penjaga market.
   tote('Tote'),
 
-  /// Pino, pin peta. Penunjuk jalan.
   pino('Pino'),
 
-  /// Cici, bintang kilau. Muncul saat dapat XP dan misi.
   cici('Cici'),
 
-  /// Bobi, bola tenis. Teman kategori olahraga.
   bobi('Bobi'),
 
-  /// Tika, tiket. Teman kategori aktivitas.
   tika('Tika'),
 
-  /// Rumi, rumah mungil. Teman kategori menginap.
   rumi('Rumi');
 
   const MascotKind(this.label);
@@ -56,8 +44,6 @@ enum MascotKind {
 
 enum MascotMood { happy, laugh, wow, sleepy, wink, love, cool }
 
-/// Maskot yang hidup: bernapas, melirik, berkedip acak, melambai,
-/// mengikuti kursor, dan melompat saat disentuh.
 class Mascot extends StatefulWidget {
   const Mascot({
     super.key,
@@ -75,7 +61,6 @@ class Mascot extends StatefulWidget {
   final MascotMood mood;
   final bool wave, bounce, interactive;
 
-  /// Geser fase gerak supaya maskot yang berdampingan tidak seirama.
   final double delay;
 
   @override
@@ -127,7 +112,6 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
         await Future<void>.delayed(const Duration(milliseconds: 130));
         if (!mounted) return;
         setState(() => blinking = false);
-        // Kadang berkedip dua kali.
         if (random.nextDouble() < .3) {
           await Future<void>.delayed(const Duration(milliseconds: 140));
           if (!mounted) return;
@@ -162,12 +146,10 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
         final t = idle.value;
         final h = hop.value;
         final hopping = hop.isAnimating;
-        // Gerak lirikan dari gabungan dua gelombang supaya tidak terasa mekanis.
         var gaze = Offset(
           math.sin(t * math.pi * 2) * .45,
           math.sin(t * math.pi * 4 + 1) * .2 - .15,
         );
-        // Sesekali menatap lurus ke depan.
         if (t > .3 && t < .7) gaze = const Offset(0, -.1);
         final p = pointer;
         if (p != null) {
@@ -211,7 +193,6 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   }
 }
 
-/// Menggambar satu pose maskot di kotak 120×120.
 class MascotPainter extends CustomPainter {
   MascotPainter({
     required this.kind,
@@ -234,7 +215,6 @@ class MascotPainter extends CustomPainter {
 
   late final _Spec _spec = _Spec.of(kind);
 
-  /// Warna fitur wajah: abu tua yang lembut, bukan hitam pekat.
   static const face = Color(0xFF3B3A4A);
   static const foot = Color(0xFFFF9F1C);
 
@@ -250,8 +230,6 @@ class MascotPainter extends CustomPainter {
   Color get _dark => Color.lerp(_spec.color, Colors.black, .16)!;
   Color get _light => Color.lerp(_spec.color, Colors.white, .38)!;
 
-  /// Bentuk timbul lembut seperti mainan jelly/plush: gradasi hangat,
-  /// pantulan cahaya atas, dan tepi bawah yang memantulkan warna terang.
   void shape(Canvas canvas, Path path, Color color, {bool shade = true}) {
     canvas.drawPath(path, fill(color));
     if (!shade) return;
@@ -273,7 +251,6 @@ class MascotPainter extends CustomPainter {
           ],
         ).createShader(b),
     );
-    // Kilau kapsul lembut di kiri atas supaya permukaan terasa kenyal & 3D.
     canvas.save();
     canvas.translate(b.left + b.width * .28, b.top + b.height * .2);
     canvas.rotate(-.42);
@@ -291,8 +268,6 @@ class MascotPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Skala seragam dan di tengah, supaya maskot tidak gepeng
-    // walau wadahnya tidak persegi.
     final unit = math.min(size.width, size.height) / 120;
     canvas.translate(
       (size.width - 120 * unit) / 2,
@@ -301,7 +276,6 @@ class MascotPainter extends CustomPainter {
     canvas.scale(unit);
     final w = still ? 0.0 : t * math.pi * 2;
 
-    // Lompatan ala Duolingo: antisipasi jongkok, melesat kenyal, kilau riang, mendarat empuk.
     var lift = 0.0, squash = 1.0;
     if (hop > 0 && hop < 1) {
       if (hop < .18) {
@@ -320,7 +294,6 @@ class MascotPainter extends CustomPainter {
     final sway = still ? 0.0 : math.sin(w) * .055;
     final lag = still ? 0.0 : w - .22;
 
-    // Bayangan di tanah mengecil saat melompat.
     final shadowScale = (1 - lift / 64).clamp(.45, 1.0);
     canvas.drawOval(
       Rect.fromCenter(
@@ -661,7 +634,6 @@ class MascotPainter extends CustomPainter {
   void _face(Canvas canvas, double w) {
     final (l, r) = _spec.eyes;
     final er = _spec.eyeRadius;
-    // Topeng wajah yang lebih terang di sekitar mata.
     final patch = fill(_light.withValues(alpha: .75));
     canvas.drawCircle(l, er * 1.42, patch);
     canvas.drawCircle(r, er * 1.42, patch);
@@ -809,8 +781,6 @@ class MascotPainter extends CustomPainter {
     }
   }
 
-  /// Mata besar: putih bersih, pupil lonjong abu tua yang mengarah ke tengah,
-  /// satu kilau besar. [lid] 0..1 menutup mata dari atas untuk ekspresi santai.
   void _eye(
     Canvas canvas,
     Offset c,
@@ -1103,7 +1073,6 @@ class _Spec {
   );
 }
 
-/// Barisan maskot yang muncul bergantian, untuk onboarding dan perayaan.
 class MascotCrew extends StatelessWidget {
   const MascotCrew({
     super.key,

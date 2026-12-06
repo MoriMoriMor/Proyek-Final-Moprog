@@ -54,7 +54,6 @@ Future<void> openProfileByUsername(
   }
 }
 
-/// Teks yang membuat @username bisa diketuk.
 class MentionText extends StatefulWidget {
   const MentionText(
     this.text, {
@@ -120,7 +119,6 @@ class _MentionTextState extends State<MentionText> {
   }
 }
 
-/// Halaman profil: milik sendiri atau orang lain.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
     super.key,
@@ -136,10 +134,8 @@ class ProfilePage extends StatefulWidget {
   final SpotsRepository repo;
   final String userId;
 
-  /// Tampil sebagai tab Profil (tanpa tombol kembali).
   final bool embedded;
 
-  /// Kartu tambahan khusus pemilik, misalnya toko dan ajak teman.
   final List<Widget> extras;
   final VoidCallback? onCreate, onSignOut;
   final int refreshTick;
@@ -175,11 +171,7 @@ class _ProfilePageState extends State<ProfilePage> {
         if (calm(context)) {
           _scroll.jumpTo(0);
         } else {
-          _scroll.animateTo(
-            0,
-            duration: motionPage,
-            curve: easyEaseCurve,
-          );
+          _scroll.animateTo(0, duration: motionPage, curve: easyEaseCurve);
         }
       }
       load();
@@ -324,7 +316,8 @@ class _ProfilePageState extends State<ProfilePage> {
                           _topRow(p),
                           const SizedBox(height: 12),
                           Rise(child: _header(p)),
-                          if (GameState.instance.signedIn && p.id.isNotEmpty) ...[
+                          if (GameState.instance.signedIn &&
+                              p.id.isNotEmpty) ...[
                             const SizedBox(height: 12),
                             Rise(index: 1, child: _streakCard(p)),
                           ],
@@ -577,7 +570,6 @@ class _ProfilePageState extends State<ProfilePage> {
     ],
   );
 
-  /// Kartu streak ringkas khusus pengguna berakun.
   Widget _streakCard(UserProfile p) {
     final days = self
         ? math.max(GameState.instance.streak, p.streak)
@@ -624,7 +616,6 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  /// "Paspor": ciri khas Spots, merangkum jejak tempat seseorang.
   Widget _passport() {
     final chips = <Widget>[
       _PassportChip(
@@ -1515,13 +1506,11 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
   );
 }
 
-/// Pembungkus kecil agar pratinjau foto tidak memicu salinan ulang.
 class Uint8ListPreview {
   Uint8ListPreview(this.bytes);
   final Uint8List bytes;
 }
 
-/// Pemilih teman untuk ditandai di postingan.
 class TagPicker extends StatefulWidget {
   const TagPicker({
     super.key,

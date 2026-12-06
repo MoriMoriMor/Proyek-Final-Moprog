@@ -13,7 +13,6 @@ import 'ui/widgets.dart';
 
 final rootNavigator = GlobalKey<NavigatorState>();
 
-/// Diisi oleh share.dart agar game.dart tidak bergantung balik ke sana.
 void Function(BuildContext context)? onShareAchievement;
 
 class Quest {
@@ -52,7 +51,6 @@ const _xpFor = {
   'invited': 30,
 };
 
-/// Streak, XP, level, dan misi harian. Disimpan di perangkat.
 class GameState extends ChangeNotifier {
   GameState._();
   static final instance = GameState._();
@@ -80,13 +78,11 @@ class GameState extends ChangeNotifier {
     }
   }
 
-  /// Sistem level & streak hanya aktif untuk pengguna yang sudah masuk akun.
   bool get signedIn => _repo?.userId != null;
 
   bool get onboarded => _prefs?.getBool('onboarded') ?? false;
   Future<void> markOnboarded() async => _prefs?.setBool('onboarded', true);
 
-  /// Hadiah sekali untuk orang yang datang lewat kode undangan.
   bool claimInvite(String code) {
     if (!signedIn) return false;
     if (_prefs?.getString('invite') != null) return false;
@@ -154,7 +150,6 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Sinkronkan XP, streak, dan progres misi harian dari server saat masuk.
   Future<void> syncFromServer() async {
     final repo = _repo;
     if (repo == null || repo.userId == null) return;
@@ -183,7 +178,6 @@ class GameState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Catat aksi dan beri XP khusus pengguna yang sudah masuk akun.
   void track(String action) {
     if (_repo != null && !signedIn) return;
     final today = _key(DateTime.now());
@@ -353,7 +347,6 @@ class _CelebrationState extends State<_Celebration> {
   );
 }
 
-/// Chip api streak di bagian atas layar.
 class StreakChip extends StatelessWidget {
   const StreakChip({super.key, required this.onTap, this.dark = false});
   final VoidCallback onTap;
@@ -419,7 +412,6 @@ class StreakChip extends StatelessWidget {
   );
 }
 
-/// Tingkat api streak. Makin lama streak, apinya berevolusi.
 class FlameTier {
   const FlameTier(
     this.name,
@@ -515,7 +507,6 @@ FlameTier? nextFlameTier(int streak) {
   return null;
 }
 
-/// Api streak yang menyala, bergoyang, dan berganti wujud sesuai tingkat.
 class StreakFlame extends StatefulWidget {
   const StreakFlame({super.key, required this.streak, this.size = 24});
   final int streak;
@@ -672,7 +663,6 @@ class XpBar extends StatelessWidget {
   );
 }
 
-/// Kartu misi harian ringkas untuk Beranda.
 class QuestCard extends StatelessWidget {
   const QuestCard({super.key, required this.onTap});
   final VoidCallback onTap;
@@ -711,9 +701,7 @@ class QuestCard extends StatelessWidget {
                     colors: [Color(0xFF62A2FF), Color(0xFF3B76F6)],
                   ),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .4),
-                  ),
+                  border: Border.all(color: Colors.white.withValues(alpha: .4)),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x2E3B76F6),
@@ -1015,7 +1003,6 @@ class _QuestRow extends StatelessWidget {
   );
 }
 
-/// Apo, si api streak. Bentuknya berkobar, wajahnya ikut tingkat streak.
 class ApoPainter extends CustomPainter {
   ApoPainter({
     required this.tier,
